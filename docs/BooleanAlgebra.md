@@ -53,6 +53,7 @@ it (section 6), never infer it from the element type of its operands.
 
 - **Reference** (`eval.rs`): a boolean is a number 0 or 1 in a `TensorData` of `f64`; the logical operations,
   `TtTensorAny` and the comparisons work element by element on those numbers. A boolean of n elements takes 8n bytes.
+  Since BM2 the logical operations go through the kernel (section 6).
 - **Faer**: the same `TensorData`, the linear algebra its own.
 - **Candle** (`candle_provider.rs`): booleans as tensors of numbers; ∧ as a product, ∨ as a maximum, ¬ as the comparison with zero.
 - **Graphs** (`graph.rs`, feature `graph`): searches on adjacency lists (petgraph); matrices as `TensorData`.
@@ -88,9 +89,9 @@ No engine had a packed representation: no bitset crate is a dependency, and ever
 | Type | Is | Operations |
 |---|---|---|
 | `Universe` | a finite set: its size, and the digest of its members' ids when they have ids | `of(members)` (a member twice refused), `indices(n)`, `member_digest()` |
-| `Subset` | S ⊆ U as χ_S in words | `empty`, `full`, `of`, `from_bools`; `union`, `intersection`, `difference`, `symmetric_difference`, `complement`; `contains`, `is_subset`, `is_disjoint`; `cardinality`, `any`, `all`, `exactly_one`; `positions` |
+| `Subset` | S ⊆ U as χ_S in words | `empty`, `full`, `of`, `from_bools`; `union`, `intersection`, `difference`, `symmetric_difference`, `complement`, and in place `union_with`, `intersect_with`, `difference_with`, `symmetric_difference_with`; `contains`, `is_subset`, `is_disjoint`; `cardinality`, `any`, `all`, `exactly_one`; `positions` |
 | `Relation` | R ⊆ A × B as rows of words | `empty`, `identity`, `of`, `from_bools`; `union`, `intersection`, `difference`, `transpose`; `product` (⊙); `closure` (R⁺), `star` (R*), `reach`; `row`, `cardinality`; `bytes_for` |
-| `BoolArray` | χ : A₀ × … × Aₙ₋₁ → 𝔹 of any rank | `get`, `set`, `to_bools`; `encode` and `decode` by the boolean buffer contract; to and from `Subset` and `Relation` |
+| `BoolArray` | χ : A₀ × … × Aₙ₋₁ → 𝔹 of any rank | `from_elements`, `get`, `set`, `to_bools`; `and`, `or`, `xor`, `not`, `any`, `count`; `encode` and `decode` by the boolean buffer contract; to and from `Subset` and `Relation` |
 
 Invariants and refusals:
 
@@ -120,13 +121,32 @@ contract's (bytes, rows byte-aligned). `encode` writes the same bytes on every m
 | Sizes past the machine | refusals before allocation |
 | Every frozen fixture of the contract read, and written back to the same bytes and manifest; every invalid case refused with its code | `test/fixtures/boolean` |
 
-## 6. Not yet done
+## 6. The kernel in the Reference and Faer engines
 
-- **The engines do not use the kernel yet.** The Reference engine still evaluates the logical operations, the
-  quantifiers and `TpSubset` on numbers 0 and 1. Routing them through the kernel, where an operand is a characteristic
-  function over a named set, is the next step; the records and the language do not change.
+The benchmarks (docs/BooleanBenchmarks.md) showed that converting between numbers and bits costs as much as one
+operation on numbers: the kernel helps only when booleans stay packed from one transformation to the next. So the
+evaluator (`eval.rs`, shared by Reference and Faer) keeps, beside its numbers, the packed values of logical operations:
+
+- `TtTensorLogicalAnd`, `…Or`, `…Xor` on operands of the same shape, and `TtTensorLogicalNot`, are computed by the kernel
+  a word at a time; an operand left packed by another logical operation is used as it is, any other is packed once
+  (true where it is not zero, as the evaluator always read booleans).
+- `TtTensorAny` of all the elements of a packed operand is a look at its words.
+- An operation that needs numbers (𝟙, `where`, a sum, an output) gets the numbers 1 and 0, computed once.
+- A scalar, operands of different shapes (which the evaluator broadcasts), `any` along an axis, an operand put in place
+  of a record: the evaluator computes them on numbers as before.
+- What an integral, a function value or a rule computes again at each point forgets its packed values with its numbers.
+
+The values are the same as before, on every engine; `tests/packed_logic.rs` checks chains of ∧ ∨ ⊕ ¬ and ∃ on masks
+of 1 to 1000 elements against their definition and against Candle, and fails when the packed path computes otherwise.
+Candle keeps its booleans as numbers on its device.
+
+## 7. Not yet done
+
+- **Comparisons and quantifiers.** `TtTensorGt` and the other comparisons still give numbers, packed at the first
+  logical operation; the quantifiers over finite sets (`TtForAll`, the counts of ∃!) and `TpSubset` follow the
+  operations the compiler writes for them, packed where those are logical operations.
 - **The boolean product in the language.** `.math` has no operator for R ⊙ S yet; the Transformation type and its
   notation are decided in Language.md before the code (BM3, B3 relations).
 - **Persistence.** A boolean Vector, Matrix or Tensor content written in the contract's form needs an
   `arrayEncodingEnumId` value for it (BM5); where the bytes live is the study of docs/ContentArchitecture.md (BM6).
-- **Benchmarks** (docs/BooleanBenchmarks.md, BM7).
+- **Benchmarks** through the server (docs/BooleanBenchmarks.md, measure 7).

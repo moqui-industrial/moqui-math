@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 use super::relation::Relation;
-use super::set::{Subset, Universe, WORD, hex, words, zeros};
+use super::set::{Subset, Universe, WORD, hex, same, tail, words, zeros};
 
 /// Sizes and byte counts of a buffer stay below 2⁵³, so that JavaScript reads them exactly.
 const EXACT: u64 = 1 << 53;
@@ -87,6 +87,99 @@ impl BoolArray {
             self.words[w] &= !b;
         }
         Ok(())
+    }
+
+    /// An array of these axes from its elements in row-major order, as many as the axes have.
+    pub fn from_elements(axes: Vec<Universe>, elements: impl IntoIterator<Item = bool>) -> Result<Self, Text> {
+        let mut a = Self::new(axes)?;
+        let last = a.axes[a.axes.len() - 1].size();
+        let (mut row, mut j, mut count) = (0usize, 0usize, 0usize);
+        let total = if last == 0 { 0 } else { a.rows() * last };
+        for e in elements {
+            if count == total {
+                return Err(text!(
+                    "more elements than a boolean array of shape ${shape} has",
+                    shape = format!("{:?}", a.shape())
+                ));
+            }
+            if e {
+                a.words[row * a.stride + j / WORD] |= 1u64 << (j % WORD);
+            }
+            count += 1;
+            j += 1;
+            if j == last {
+                j = 0;
+                row += 1;
+            }
+        }
+        if count != total {
+            return Err(text!(
+                "${given} elements for a boolean array of shape ${shape}",
+                given = count,
+                shape = format!("{:?}", a.shape())
+            ));
+        }
+        Ok(a)
+    }
+
+    fn zip(&self, o: &Self, f: impl Fn(u64, u64) -> u64) -> Result<Self, Text> {
+        if self.axes.len() != o.axes.len() {
+            return Err(text!(
+                "boolean arrays of shapes ${left} and ${right}",
+                left = format!("{:?}", self.shape()),
+                right = format!("{:?}", o.shape())
+            ));
+        }
+        for (a, b) in self.axes.iter().zip(&o.axes) {
+            same(a, b)?;
+        }
+        let words = self.words.iter().zip(&o.words).map(|(a, b)| f(*a, *b)).collect();
+        Ok(Self {
+            axes: self.axes.clone(),
+            stride: self.stride,
+            words,
+        })
+    }
+
+    /// a ∧ b, element by element, over the same axes.
+    pub fn and(&self, o: &Self) -> Result<Self, Text> {
+        self.zip(o, |a, b| a & b)
+    }
+
+    /// a ∨ b.
+    pub fn or(&self, o: &Self) -> Result<Self, Text> {
+        self.zip(o, |a, b| a | b)
+    }
+
+    /// a ⊕ b.
+    pub fn xor(&self, o: &Self) -> Result<Self, Text> {
+        self.zip(o, |a, b| a ^ b)
+    }
+
+    /// ¬a, the bits after the last element of each row kept zero.
+    pub fn not(&self) -> Self {
+        let mask = tail(self.axes[self.axes.len() - 1].size());
+        let mut words: Vec<u64> = self.words.iter().map(|w| !w).collect();
+        if self.stride > 0 {
+            for row in words.chunks_mut(self.stride) {
+                row[self.stride - 1] &= mask;
+            }
+        }
+        Self {
+            axes: self.axes.clone(),
+            stride: self.stride,
+            words,
+        }
+    }
+
+    /// Whether an element is true.
+    pub fn any(&self) -> bool {
+        self.words.iter().any(|w| *w != 0)
+    }
+
+    /// The number of true elements.
+    pub fn count(&self) -> usize {
+        self.words.iter().map(|w| w.count_ones() as usize).sum()
     }
 
     /// The elements in row-major order.

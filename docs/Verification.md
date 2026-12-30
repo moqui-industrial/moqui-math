@@ -1643,3 +1643,22 @@ BM6 without deciding. No entity, seed or language change.
 | mantle-compliance | 123 features: 123 passed | PASS |
 | moqui-device | 65 features: 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |
 | Italian messages | the kernel's 32 in mr-l10n; untranslated back to the baseline of 20 | PASS |
+
+## BM7 and the kernel in the engines
+
+[BooleanBenchmarks.md](BooleanBenchmarks.md): numbers 0 and 1, the kernel, fixedbitset and roaring on seven sizes and
+seven densities, relations to ten thousand vertices (raw lines in `benchmarks/boolean-bench.csv`). The kernel is 13 to
+380 times faster than numbers from a thousand members, of the order of fixedbitset; roaring only for very sparse sets.
+Converting costs as much as one operation on numbers, so the Reference and Faer engines keep logical operations packed
+from one to the next ([BooleanAlgebra.md](BooleanAlgebra.md), section 6). In-place operations added to the kernel.
+
+| Check | Test | Result |
+|---|---|---|
+| Chains of ∧ ∨ ⊕ ¬ and ∃ on masks of 1 … 1000 elements against their definition, on Reference, Faer and Candle; a scalar and an `any` along an axis stay on numbers; a sum after a packed mask | `packed_logic.rs` | PASS |
+| The packed path runs: with its ∨ replaced by ∧ the test fails on the Reference engine | same, by hand | PASS |
+| In-place ∪ ∩ ∖ △ on the 32 × 32 pairs | `boolean_kernel.rs` | PASS |
+| Every test of math-engines with the packed path | `cargo test --release` (532) | PASS |
+| Crates | math-engines 533, math-lang 115, root 49, math-ir 26, worker-proto 2, math-text 1: 0 failed; `--locked` | PASS |
+| Worker, server, `moqui check` | fake worker, image rebuilt, worker tests, server build, check: rc 0 | PASS |
+| moqui-math, mantle-compliance | 276/276, 123/123 | PASS |
+| moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |

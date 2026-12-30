@@ -222,6 +222,32 @@ impl Subset {
         })
     }
 
+    fn zip_in(&mut self, o: &Self, f: impl Fn(&mut u64, u64)) -> Result<(), Text> {
+        same(&self.universe, &o.universe)?;
+        self.words.iter_mut().zip(&o.words).for_each(|(a, b)| f(a, *b));
+        Ok(())
+    }
+
+    /// S ← S ∪ T, without a new subset.
+    pub fn union_with(&mut self, o: &Self) -> Result<(), Text> {
+        self.zip_in(o, |a, b| *a |= b)
+    }
+
+    /// S ← S ∩ T.
+    pub fn intersect_with(&mut self, o: &Self) -> Result<(), Text> {
+        self.zip_in(o, |a, b| *a &= b)
+    }
+
+    /// S ← S ∖ T.
+    pub fn difference_with(&mut self, o: &Self) -> Result<(), Text> {
+        self.zip_in(o, |a, b| *a &= !b)
+    }
+
+    /// S ← S △ T.
+    pub fn symmetric_difference_with(&mut self, o: &Self) -> Result<(), Text> {
+        self.zip_in(o, |a, b| *a ^= b)
+    }
+
     /// S ∪ T.
     pub fn union(&self, o: &Self) -> Result<Self, Text> {
         self.zip(o, |a, b| a | b)

@@ -1,0 +1,2132 @@
+representation,size,density,measure,value,unit
+f64,32,0,build,19.5,ns
+f64,32,0,union,14.4,ns
+f64,32,0,intersection,37.1,ns
+f64,32,0,difference,15.1,ns
+f64,32,0,complement,15.2,ns
+f64,32,0,cardinality,4.5,ns
+f64,32,0,subset,37.8,ns
+f64,32,0,chain1000,15341.1,ns
+f64,32,0,memory,256.0,bytes
+kernel,32,0,build,40.0,ns
+kernel,32,0,union,16.9,ns
+kernel,32,0,intersection,18.4,ns
+kernel,32,0,difference,17.7,ns
+kernel,32,0,complement,10.6,ns
+kernel,32,0,cardinality,2.2,ns
+kernel,32,0,subset,4.5,ns
+kernel,32,0,chain1000,15675.1,ns
+kernel,32,0,chain1000 in place,4692.9,ns
+kernel,32,0,to f64,24.9,ns
+kernel,32,0,from f64,52.8,ns
+kernel,32,0,memory,8.0,bytes
+kernel,32,0,write buffer,1979.9,ns
+kernel,32,0,read buffer,1621.0,ns
+fixedbitset,32,0,build,16.2,ns
+fixedbitset,32,0,union,15.6,ns
+fixedbitset,32,0,intersection,15.4,ns
+fixedbitset,32,0,difference,15.3,ns
+fixedbitset,32,0,complement,12.1,ns
+fixedbitset,32,0,cardinality,2.6,ns
+fixedbitset,32,0,subset,2.9,ns
+fixedbitset,32,0,chain1000,2319.0,ns
+fixedbitset,32,0,memory,4.0,bytes
+roaring,32,0,build,3.2,ns
+roaring,32,0,union,8.2,ns
+roaring,32,0,intersection,7.7,ns
+roaring,32,0,difference,7.4,ns
+roaring,32,0,complement,24.7,ns
+roaring,32,0,cardinality,0.3,ns
+roaring,32,0,subset,2.6,ns
+roaring,32,0,chain1000,7949.4,ns
+roaring,32,0,memory,8.0,bytes
+roaring,32,0,write buffer,17.3,ns
+roaring,32,0,read buffer,9.0,ns
+f64,32,0.001,build,19.5,ns
+f64,32,0.001,union,14.4,ns
+f64,32,0.001,intersection,13.0,ns
+f64,32,0.001,difference,13.0,ns
+f64,32,0.001,complement,12.1,ns
+f64,32,0.001,cardinality,4.0,ns
+f64,32,0.001,subset,17.8,ns
+f64,32,0.001,chain1000,12696.9,ns
+f64,32,0.001,memory,256.0,bytes
+kernel,32,0.001,build,34.1,ns
+kernel,32,0.001,union,15.2,ns
+kernel,32,0.001,intersection,15.3,ns
+kernel,32,0.001,difference,15.6,ns
+kernel,32,0.001,complement,9.2,ns
+kernel,32,0.001,cardinality,2.1,ns
+kernel,32,0.001,subset,3.9,ns
+kernel,32,0.001,chain1000,13622.1,ns
+kernel,32,0.001,chain1000 in place,4158.5,ns
+kernel,32,0.001,to f64,22.2,ns
+kernel,32,0.001,from f64,48.0,ns
+kernel,32,0.001,memory,8.0,bytes
+kernel,32,0.001,write buffer,1723.3,ns
+kernel,32,0.001,read buffer,1398.5,ns
+fixedbitset,32,0.001,build,14.5,ns
+fixedbitset,32,0.001,union,14.4,ns
+fixedbitset,32,0.001,intersection,14.5,ns
+fixedbitset,32,0.001,difference,14.4,ns
+fixedbitset,32,0.001,complement,11.3,ns
+fixedbitset,32,0.001,cardinality,2.5,ns
+fixedbitset,32,0.001,subset,2.8,ns
+fixedbitset,32,0.001,chain1000,2138.4,ns
+fixedbitset,32,0.001,memory,4.0,bytes
+roaring,32,0.001,build,3.0,ns
+roaring,32,0.001,union,7.9,ns
+roaring,32,0.001,intersection,7.7,ns
+roaring,32,0.001,difference,7.4,ns
+roaring,32,0.001,complement,25.0,ns
+roaring,32,0.001,cardinality,0.3,ns
+roaring,32,0.001,subset,2.6,ns
+roaring,32,0.001,chain1000,7950.5,ns
+roaring,32,0.001,memory,8.0,bytes
+roaring,32,0.001,write buffer,17.4,ns
+roaring,32,0.001,read buffer,9.0,ns
+f64,32,0.01,build,19.6,ns
+f64,32,0.01,union,14.6,ns
+f64,32,0.01,intersection,13.0,ns
+f64,32,0.01,difference,12.9,ns
+f64,32,0.01,complement,12.2,ns
+f64,32,0.01,cardinality,4.0,ns
+f64,32,0.01,subset,17.8,ns
+f64,32,0.01,chain1000,12590.8,ns
+f64,32,0.01,memory,256.0,bytes
+kernel,32,0.01,build,34.0,ns
+kernel,32,0.01,union,15.2,ns
+kernel,32,0.01,intersection,15.3,ns
+kernel,32,0.01,difference,15.6,ns
+kernel,32,0.01,complement,9.2,ns
+kernel,32,0.01,cardinality,2.1,ns
+kernel,32,0.01,subset,3.9,ns
+kernel,32,0.01,chain1000,13641.4,ns
+kernel,32,0.01,chain1000 in place,4150.7,ns
+kernel,32,0.01,to f64,22.2,ns
+kernel,32,0.01,from f64,46.9,ns
+kernel,32,0.01,memory,8.0,bytes
+kernel,32,0.01,write buffer,1719.6,ns
+kernel,32,0.01,read buffer,1436.5,ns
+fixedbitset,32,0.01,build,14.5,ns
+fixedbitset,32,0.01,union,14.4,ns
+fixedbitset,32,0.01,intersection,14.5,ns
+fixedbitset,32,0.01,difference,14.4,ns
+fixedbitset,32,0.01,complement,11.3,ns
+fixedbitset,32,0.01,cardinality,2.5,ns
+fixedbitset,32,0.01,subset,2.8,ns
+fixedbitset,32,0.01,chain1000,2135.9,ns
+fixedbitset,32,0.01,memory,4.0,bytes
+roaring,32,0.01,build,2.9,ns
+roaring,32,0.01,union,25.6,ns
+roaring,32,0.01,intersection,7.7,ns
+roaring,32,0.01,difference,7.4,ns
+roaring,32,0.01,complement,25.0,ns
+roaring,32,0.01,cardinality,0.3,ns
+roaring,32,0.01,subset,3.2,ns
+roaring,32,0.01,chain1000,34912.4,ns
+roaring,32,0.01,memory,8.0,bytes
+roaring,32,0.01,write buffer,21.4,ns
+roaring,32,0.01,read buffer,10.6,ns
+f64,32,0.1,build,24.2,ns
+f64,32,0.1,union,18.4,ns
+f64,32,0.1,intersection,16.2,ns
+f64,32,0.1,difference,15.1,ns
+f64,32,0.1,complement,12.8,ns
+f64,32,0.1,cardinality,4.0,ns
+f64,32,0.1,subset,5.0,ns
+f64,32,0.1,chain1000,12817.1,ns
+f64,32,0.1,memory,256.0,bytes
+kernel,32,0.1,build,34.7,ns
+kernel,32,0.1,union,15.2,ns
+kernel,32,0.1,intersection,15.3,ns
+kernel,32,0.1,difference,15.6,ns
+kernel,32,0.1,complement,9.2,ns
+kernel,32,0.1,cardinality,2.0,ns
+kernel,32,0.1,subset,4.2,ns
+kernel,32,0.1,chain1000,13582.1,ns
+kernel,32,0.1,chain1000 in place,4153.9,ns
+kernel,32,0.1,to f64,24.6,ns
+kernel,32,0.1,from f64,54.4,ns
+kernel,32,0.1,memory,8.0,bytes
+kernel,32,0.1,write buffer,1747.6,ns
+kernel,32,0.1,read buffer,1417.3,ns
+fixedbitset,32,0.1,build,14.7,ns
+fixedbitset,32,0.1,union,14.4,ns
+fixedbitset,32,0.1,intersection,14.4,ns
+fixedbitset,32,0.1,difference,14.4,ns
+fixedbitset,32,0.1,complement,11.2,ns
+fixedbitset,32,0.1,cardinality,2.5,ns
+fixedbitset,32,0.1,subset,1.9,ns
+fixedbitset,32,0.1,chain1000,2136.9,ns
+fixedbitset,32,0.1,memory,4.0,bytes
+roaring,32,0.1,build,29.0,ns
+roaring,32,0.1,union,39.0,ns
+roaring,32,0.1,intersection,22.3,ns
+roaring,32,0.1,difference,36.2,ns
+roaring,32,0.1,complement,70.5,ns
+roaring,32,0.1,cardinality,0.9,ns
+roaring,32,0.1,subset,4.7,ns
+roaring,32,0.1,chain1000,38835.5,ns
+roaring,32,0.1,memory,20.0,bytes
+roaring,32,0.1,write buffer,55.0,ns
+roaring,32,0.1,read buffer,35.8,ns
+f64,32,0.5,build,23.2,ns
+f64,32,0.5,union,14.5,ns
+f64,32,0.5,intersection,12.9,ns
+f64,32,0.5,difference,13.0,ns
+f64,32,0.5,complement,12.1,ns
+f64,32,0.5,cardinality,4.0,ns
+f64,32,0.5,subset,1.2,ns
+f64,32,0.5,chain1000,12447.7,ns
+f64,32,0.5,memory,256.0,bytes
+kernel,32,0.5,build,59.6,ns
+kernel,32,0.5,union,15.2,ns
+kernel,32,0.5,intersection,15.3,ns
+kernel,32,0.5,difference,15.6,ns
+kernel,32,0.5,complement,9.3,ns
+kernel,32,0.5,cardinality,2.1,ns
+kernel,32,0.5,subset,4.3,ns
+kernel,32,0.5,chain1000,13604.1,ns
+kernel,32,0.5,chain1000 in place,4165.2,ns
+kernel,32,0.5,to f64,31.6,ns
+kernel,32,0.5,from f64,66.0,ns
+kernel,32,0.5,memory,8.0,bytes
+kernel,32,0.5,write buffer,1862.3,ns
+kernel,32,0.5,read buffer,1539.8,ns
+fixedbitset,32,0.5,build,22.3,ns
+fixedbitset,32,0.5,union,15.3,ns
+fixedbitset,32,0.5,intersection,15.2,ns
+fixedbitset,32,0.5,difference,15.5,ns
+fixedbitset,32,0.5,complement,12.1,ns
+fixedbitset,32,0.5,cardinality,2.6,ns
+fixedbitset,32,0.5,subset,2.0,ns
+fixedbitset,32,0.5,chain1000,2375.7,ns
+fixedbitset,32,0.5,memory,4.0,bytes
+roaring,32,0.5,build,126.3,ns
+roaring,32,0.5,union,80.8,ns
+roaring,32,0.5,intersection,55.7,ns
+roaring,32,0.5,difference,53.4,ns
+roaring,32,0.5,complement,63.0,ns
+roaring,32,0.5,cardinality,0.9,ns
+roaring,32,0.5,subset,3.8,ns
+roaring,32,0.5,chain1000,61428.1,ns
+roaring,32,0.5,memory,38.0,bytes
+roaring,32,0.5,write buffer,82.1,ns
+roaring,32,0.5,read buffer,42.0,ns
+f64,32,0.9,build,32.6,ns
+f64,32,0.9,union,14.5,ns
+f64,32,0.9,intersection,13.0,ns
+f64,32,0.9,difference,12.9,ns
+f64,32,0.9,complement,12.2,ns
+f64,32,0.9,cardinality,4.0,ns
+f64,32,0.9,subset,3.1,ns
+f64,32,0.9,chain1000,12880.1,ns
+f64,32,0.9,memory,256.0,bytes
+kernel,32,0.9,build,113.9,ns
+kernel,32,0.9,union,15.2,ns
+kernel,32,0.9,intersection,16.5,ns
+kernel,32,0.9,difference,16.9,ns
+kernel,32,0.9,complement,10.0,ns
+kernel,32,0.9,cardinality,2.2,ns
+kernel,32,0.9,subset,4.8,ns
+kernel,32,0.9,chain1000,15258.4,ns
+kernel,32,0.9,chain1000 in place,4676.8,ns
+kernel,32,0.9,to f64,56.5,ns
+kernel,32,0.9,from f64,102.8,ns
+kernel,32,0.9,memory,8.0,bytes
+kernel,32,0.9,write buffer,1937.2,ns
+kernel,32,0.9,read buffer,1576.2,ns
+fixedbitset,32,0.9,build,50.2,ns
+fixedbitset,32,0.9,union,15.3,ns
+fixedbitset,32,0.9,intersection,14.5,ns
+fixedbitset,32,0.9,difference,14.4,ns
+fixedbitset,32,0.9,complement,11.3,ns
+fixedbitset,32,0.9,cardinality,2.5,ns
+fixedbitset,32,0.9,subset,1.9,ns
+fixedbitset,32,0.9,chain1000,2131.8,ns
+fixedbitset,32,0.9,memory,4.0,bytes
+roaring,32,0.9,build,397.2,ns
+roaring,32,0.9,union,90.2,ns
+roaring,32,0.9,intersection,81.6,ns
+roaring,32,0.9,difference,59.6,ns
+roaring,32,0.9,complement,65.9,ns
+roaring,32,0.9,cardinality,1.1,ns
+roaring,32,0.9,subset,3.2,ns
+roaring,32,0.9,chain1000,80331.5,ns
+roaring,32,0.9,memory,76.0,bytes
+roaring,32,0.9,write buffer,132.2,ns
+roaring,32,0.9,read buffer,50.7,ns
+f64,32,1,build,28.7,ns
+f64,32,1,union,14.6,ns
+f64,32,1,intersection,13.0,ns
+f64,32,1,difference,13.0,ns
+f64,32,1,complement,12.2,ns
+f64,32,1,cardinality,4.0,ns
+f64,32,1,subset,33.7,ns
+f64,32,1,chain1000,12821.9,ns
+f64,32,1,memory,256.0,bytes
+kernel,32,1,build,120.4,ns
+kernel,32,1,union,15.2,ns
+kernel,32,1,intersection,15.4,ns
+kernel,32,1,difference,15.7,ns
+kernel,32,1,complement,9.2,ns
+kernel,32,1,cardinality,2.0,ns
+kernel,32,1,subset,3.9,ns
+kernel,32,1,chain1000,13626.0,ns
+kernel,32,1,chain1000 in place,4163.5,ns
+kernel,32,1,to f64,54.0,ns
+kernel,32,1,from f64,96.2,ns
+kernel,32,1,memory,8.0,bytes
+kernel,32,1,write buffer,1689.8,ns
+kernel,32,1,read buffer,1406.1,ns
+fixedbitset,32,1,build,49.3,ns
+fixedbitset,32,1,union,14.4,ns
+fixedbitset,32,1,intersection,14.4,ns
+fixedbitset,32,1,difference,14.4,ns
+fixedbitset,32,1,complement,11.3,ns
+fixedbitset,32,1,cardinality,2.5,ns
+fixedbitset,32,1,subset,2.8,ns
+fixedbitset,32,1,chain1000,2135.1,ns
+fixedbitset,32,1,memory,4.0,bytes
+roaring,32,1,build,415.8,ns
+roaring,32,1,union,80.3,ns
+roaring,32,1,intersection,75.2,ns
+roaring,32,1,difference,40.9,ns
+roaring,32,1,complement,41.4,ns
+roaring,32,1,cardinality,0.9,ns
+roaring,32,1,subset,62.1,ns
+roaring,32,1,chain1000,79772.5,ns
+roaring,32,1,memory,80.0,bytes
+roaring,32,1,write buffer,112.7,ns
+roaring,32,1,read buffer,59.2,ns
+f64,64,0,build,25.1,ns
+f64,64,0,union,21.0,ns
+f64,64,0,intersection,18.1,ns
+f64,64,0,difference,18.2,ns
+f64,64,0,complement,16.3,ns
+f64,64,0,cardinality,7.8,ns
+f64,64,0,subset,41.3,ns
+f64,64,0,chain1000,18609.6,ns
+f64,64,0,memory,512.0,bytes
+kernel,64,0,build,34.1,ns
+kernel,64,0,union,15.2,ns
+kernel,64,0,intersection,15.4,ns
+kernel,64,0,difference,15.7,ns
+kernel,64,0,complement,9.3,ns
+kernel,64,0,cardinality,2.1,ns
+kernel,64,0,subset,3.9,ns
+kernel,64,0,chain1000,13571.4,ns
+kernel,64,0,chain1000 in place,4177.1,ns
+kernel,64,0,to f64,31.3,ns
+kernel,64,0,from f64,66.5,ns
+kernel,64,0,memory,8.0,bytes
+kernel,64,0,write buffer,1665.3,ns
+kernel,64,0,read buffer,1387.0,ns
+fixedbitset,64,0,build,14.5,ns
+fixedbitset,64,0,union,14.4,ns
+fixedbitset,64,0,intersection,14.4,ns
+fixedbitset,64,0,difference,14.4,ns
+fixedbitset,64,0,complement,10.2,ns
+fixedbitset,64,0,cardinality,1.9,ns
+fixedbitset,64,0,subset,2.8,ns
+fixedbitset,64,0,chain1000,2134.8,ns
+fixedbitset,64,0,memory,8.0,bytes
+roaring,64,0,build,3.0,ns
+roaring,64,0,union,7.9,ns
+roaring,64,0,intersection,7.7,ns
+roaring,64,0,difference,7.4,ns
+roaring,64,0,complement,26.0,ns
+roaring,64,0,cardinality,0.3,ns
+roaring,64,0,subset,2.7,ns
+roaring,64,0,chain1000,7948.8,ns
+roaring,64,0,memory,8.0,bytes
+roaring,64,0,write buffer,17.2,ns
+roaring,64,0,read buffer,9.0,ns
+f64,64,0.001,build,25.1,ns
+f64,64,0.001,union,20.9,ns
+f64,64,0.001,intersection,18.1,ns
+f64,64,0.001,difference,18.1,ns
+f64,64,0.001,complement,16.4,ns
+f64,64,0.001,cardinality,7.9,ns
+f64,64,0.001,subset,41.2,ns
+f64,64,0.001,chain1000,18652.5,ns
+f64,64,0.001,memory,512.0,bytes
+kernel,64,0.001,build,34.0,ns
+kernel,64,0.001,union,15.2,ns
+kernel,64,0.001,intersection,15.3,ns
+kernel,64,0.001,difference,15.6,ns
+kernel,64,0.001,complement,9.2,ns
+kernel,64,0.001,cardinality,2.0,ns
+kernel,64,0.001,subset,3.9,ns
+kernel,64,0.001,chain1000,13551.4,ns
+kernel,64,0.001,chain1000 in place,4154.4,ns
+kernel,64,0.001,to f64,31.4,ns
+kernel,64,0.001,from f64,66.4,ns
+kernel,64,0.001,memory,8.0,bytes
+kernel,64,0.001,write buffer,1707.0,ns
+kernel,64,0.001,read buffer,1380.1,ns
+fixedbitset,64,0.001,build,14.5,ns
+fixedbitset,64,0.001,union,14.4,ns
+fixedbitset,64,0.001,intersection,14.4,ns
+fixedbitset,64,0.001,difference,14.4,ns
+fixedbitset,64,0.001,complement,10.3,ns
+fixedbitset,64,0.001,cardinality,2.0,ns
+fixedbitset,64,0.001,subset,3.2,ns
+fixedbitset,64,0.001,chain1000,2359.9,ns
+fixedbitset,64,0.001,memory,8.0,bytes
+roaring,64,0.001,build,3.1,ns
+roaring,64,0.001,union,8.8,ns
+roaring,64,0.001,intersection,8.6,ns
+roaring,64,0.001,difference,8.1,ns
+roaring,64,0.001,complement,28.0,ns
+roaring,64,0.001,cardinality,0.3,ns
+roaring,64,0.001,subset,2.6,ns
+roaring,64,0.001,chain1000,7957.1,ns
+roaring,64,0.001,memory,8.0,bytes
+roaring,64,0.001,write buffer,17.3,ns
+roaring,64,0.001,read buffer,9.0,ns
+f64,64,0.01,build,25.3,ns
+f64,64,0.01,union,20.9,ns
+f64,64,0.01,intersection,18.2,ns
+f64,64,0.01,difference,18.3,ns
+f64,64,0.01,complement,16.4,ns
+f64,64,0.01,cardinality,7.9,ns
+f64,64,0.01,subset,29.4,ns
+f64,64,0.01,chain1000,18625.8,ns
+f64,64,0.01,memory,512.0,bytes
+kernel,64,0.01,build,34.0,ns
+kernel,64,0.01,union,15.2,ns
+kernel,64,0.01,intersection,15.3,ns
+kernel,64,0.01,difference,15.6,ns
+kernel,64,0.01,complement,9.7,ns
+kernel,64,0.01,cardinality,2.1,ns
+kernel,64,0.01,subset,4.7,ns
+kernel,64,0.01,chain1000,13689.3,ns
+kernel,64,0.01,chain1000 in place,4187.1,ns
+kernel,64,0.01,to f64,31.7,ns
+kernel,64,0.01,from f64,71.2,ns
+kernel,64,0.01,memory,8.0,bytes
+kernel,64,0.01,write buffer,1651.6,ns
+kernel,64,0.01,read buffer,1395.1,ns
+fixedbitset,64,0.01,build,14.5,ns
+fixedbitset,64,0.01,union,14.3,ns
+fixedbitset,64,0.01,intersection,14.4,ns
+fixedbitset,64,0.01,difference,14.4,ns
+fixedbitset,64,0.01,complement,10.6,ns
+fixedbitset,64,0.01,cardinality,1.9,ns
+fixedbitset,64,0.01,subset,1.9,ns
+fixedbitset,64,0.01,chain1000,2129.1,ns
+fixedbitset,64,0.01,memory,8.0,bytes
+roaring,64,0.01,build,26.5,ns
+roaring,64,0.01,union,37.2,ns
+roaring,64,0.01,intersection,18.0,ns
+roaring,64,0.01,difference,36.0,ns
+roaring,64,0.01,complement,99.4,ns
+roaring,64,0.01,cardinality,0.9,ns
+roaring,64,0.01,subset,4.4,ns
+roaring,64,0.01,chain1000,34296.1,ns
+roaring,64,0.01,memory,18.0,bytes
+roaring,64,0.01,write buffer,78.9,ns
+roaring,64,0.01,read buffer,36.5,ns
+f64,64,0.1,build,27.0,ns
+f64,64,0.1,union,20.7,ns
+f64,64,0.1,intersection,18.1,ns
+f64,64,0.1,difference,18.2,ns
+f64,64,0.1,complement,16.2,ns
+f64,64,0.1,cardinality,7.9,ns
+f64,64,0.1,subset,5.0,ns
+f64,64,0.1,chain1000,18866.9,ns
+f64,64,0.1,memory,512.0,bytes
+kernel,64,0.1,build,47.0,ns
+kernel,64,0.1,union,15.2,ns
+kernel,64,0.1,intersection,15.3,ns
+kernel,64,0.1,difference,15.6,ns
+kernel,64,0.1,complement,9.8,ns
+kernel,64,0.1,cardinality,2.1,ns
+kernel,64,0.1,subset,4.3,ns
+kernel,64,0.1,chain1000,13724.9,ns
+kernel,64,0.1,chain1000 in place,4200.6,ns
+kernel,64,0.1,to f64,35.5,ns
+kernel,64,0.1,from f64,77.1,ns
+kernel,64,0.1,memory,8.0,bytes
+kernel,64,0.1,write buffer,1756.2,ns
+kernel,64,0.1,read buffer,1512.3,ns
+fixedbitset,64,0.1,build,16.7,ns
+fixedbitset,64,0.1,union,15.6,ns
+fixedbitset,64,0.1,intersection,15.6,ns
+fixedbitset,64,0.1,difference,15.4,ns
+fixedbitset,64,0.1,complement,11.3,ns
+fixedbitset,64,0.1,cardinality,1.9,ns
+fixedbitset,64,0.1,subset,2.0,ns
+fixedbitset,64,0.1,chain1000,2385.3,ns
+fixedbitset,64,0.1,memory,8.0,bytes
+roaring,64,0.1,build,57.4,ns
+roaring,64,0.1,union,53.6,ns
+roaring,64,0.1,intersection,45.0,ns
+roaring,64,0.1,difference,46.9,ns
+roaring,64,0.1,complement,105.0,ns
+roaring,64,0.1,cardinality,0.9,ns
+roaring,64,0.1,subset,4.7,ns
+roaring,64,0.1,chain1000,42603.0,ns
+roaring,64,0.1,memory,28.0,bytes
+roaring,64,0.1,write buffer,62.7,ns
+roaring,64,0.1,read buffer,38.7,ns
+f64,64,0.5,build,33.1,ns
+f64,64,0.5,union,20.9,ns
+f64,64,0.5,intersection,18.1,ns
+f64,64,0.5,difference,18.0,ns
+f64,64,0.5,complement,16.2,ns
+f64,64,0.5,cardinality,7.9,ns
+f64,64,0.5,subset,1.2,ns
+f64,64,0.5,chain1000,18560.4,ns
+f64,64,0.5,memory,512.0,bytes
+kernel,64,0.5,build,111.9,ns
+kernel,64,0.5,union,15.2,ns
+kernel,64,0.5,intersection,15.3,ns
+kernel,64,0.5,difference,15.7,ns
+kernel,64,0.5,complement,9.2,ns
+kernel,64,0.5,cardinality,2.0,ns
+kernel,64,0.5,subset,4.2,ns
+kernel,64,0.5,chain1000,13614.6,ns
+kernel,64,0.5,chain1000 in place,4175.8,ns
+kernel,64,0.5,to f64,60.9,ns
+kernel,64,0.5,from f64,115.1,ns
+kernel,64,0.5,memory,8.0,bytes
+kernel,64,0.5,write buffer,1754.1,ns
+kernel,64,0.5,read buffer,1449.2,ns
+fixedbitset,64,0.5,build,50.0,ns
+fixedbitset,64,0.5,union,16.8,ns
+fixedbitset,64,0.5,intersection,16.5,ns
+fixedbitset,64,0.5,difference,15.7,ns
+fixedbitset,64,0.5,complement,13.5,ns
+fixedbitset,64,0.5,cardinality,2.2,ns
+fixedbitset,64,0.5,subset,2.3,ns
+fixedbitset,64,0.5,chain1000,2540.4,ns
+fixedbitset,64,0.5,memory,8.0,bytes
+roaring,64,0.5,build,397.7,ns
+roaring,64,0.5,union,131.2,ns
+roaring,64,0.5,intersection,91.2,ns
+roaring,64,0.5,difference,82.0,ns
+roaring,64,0.5,complement,95.9,ns
+roaring,64,0.5,cardinality,0.9,ns
+roaring,64,0.5,subset,3.8,ns
+roaring,64,0.5,chain1000,77624.3,ns
+roaring,64,0.5,memory,74.0,bytes
+roaring,64,0.5,write buffer,112.0,ns
+roaring,64,0.5,read buffer,50.5,ns
+f64,64,0.9,build,42.9,ns
+f64,64,0.9,union,21.0,ns
+f64,64,0.9,intersection,18.2,ns
+f64,64,0.9,difference,18.2,ns
+f64,64,0.9,complement,16.2,ns
+f64,64,0.9,cardinality,7.9,ns
+f64,64,0.9,subset,3.0,ns
+f64,64,0.9,chain1000,18635.2,ns
+f64,64,0.9,memory,512.0,bytes
+kernel,64,0.9,build,201.9,ns
+kernel,64,0.9,union,15.2,ns
+kernel,64,0.9,intersection,15.3,ns
+kernel,64,0.9,difference,15.7,ns
+kernel,64,0.9,complement,9.2,ns
+kernel,64,0.9,cardinality,2.0,ns
+kernel,64,0.9,subset,4.2,ns
+kernel,64,0.9,chain1000,13606.3,ns
+kernel,64,0.9,chain1000 in place,4149.4,ns
+kernel,64,0.9,to f64,79.0,ns
+kernel,64,0.9,from f64,157.6,ns
+kernel,64,0.9,memory,8.0,bytes
+kernel,64,0.9,write buffer,1708.7,ns
+kernel,64,0.9,read buffer,1375.7,ns
+fixedbitset,64,0.9,build,95.9,ns
+fixedbitset,64,0.9,union,14.4,ns
+fixedbitset,64,0.9,intersection,14.4,ns
+fixedbitset,64,0.9,difference,14.4,ns
+fixedbitset,64,0.9,complement,10.2,ns
+fixedbitset,64,0.9,cardinality,1.9,ns
+fixedbitset,64,0.9,subset,1.9,ns
+fixedbitset,64,0.9,chain1000,2124.7,ns
+fixedbitset,64,0.9,memory,8.0,bytes
+roaring,64,0.9,build,898.5,ns
+roaring,64,0.9,union,129.4,ns
+roaring,64,0.9,intersection,100.3,ns
+roaring,64,0.9,difference,78.7,ns
+roaring,64,0.9,complement,73.9,ns
+roaring,64,0.9,cardinality,0.9,ns
+roaring,64,0.9,subset,3.0,ns
+roaring,64,0.9,chain1000,98641.8,ns
+roaring,64,0.9,memory,134.0,bytes
+roaring,64,0.9,write buffer,168.8,ns
+roaring,64,0.9,read buffer,79.9,ns
+f64,64,1,build,44.3,ns
+f64,64,1,union,20.3,ns
+f64,64,1,intersection,18.1,ns
+f64,64,1,difference,18.2,ns
+f64,64,1,complement,16.4,ns
+f64,64,1,cardinality,7.9,ns
+f64,64,1,subset,58.5,ns
+f64,64,1,chain1000,18594.2,ns
+f64,64,1,memory,512.0,bytes
+kernel,64,1,build,213.0,ns
+kernel,64,1,union,15.2,ns
+kernel,64,1,intersection,15.3,ns
+kernel,64,1,difference,15.7,ns
+kernel,64,1,complement,9.2,ns
+kernel,64,1,cardinality,2.0,ns
+kernel,64,1,subset,3.9,ns
+kernel,64,1,chain1000,13603.3,ns
+kernel,64,1,chain1000 in place,4153.1,ns
+kernel,64,1,to f64,82.4,ns
+kernel,64,1,from f64,164.9,ns
+kernel,64,1,memory,8.0,bytes
+kernel,64,1,write buffer,1722.0,ns
+kernel,64,1,read buffer,1384.4,ns
+fixedbitset,64,1,build,106.0,ns
+fixedbitset,64,1,union,14.4,ns
+fixedbitset,64,1,intersection,14.4,ns
+fixedbitset,64,1,difference,14.4,ns
+fixedbitset,64,1,complement,10.1,ns
+fixedbitset,64,1,cardinality,1.9,ns
+fixedbitset,64,1,subset,2.8,ns
+fixedbitset,64,1,chain1000,2134.6,ns
+fixedbitset,64,1,memory,8.0,bytes
+roaring,64,1,build,972.4,ns
+roaring,64,1,union,113.9,ns
+roaring,64,1,intersection,105.8,ns
+roaring,64,1,difference,77.0,ns
+roaring,64,1,complement,76.9,ns
+roaring,64,1,cardinality,0.9,ns
+roaring,64,1,subset,121.7,ns
+roaring,64,1,chain1000,111850.7,ns
+roaring,64,1,memory,144.0,bytes
+roaring,64,1,write buffer,171.0,ns
+roaring,64,1,read buffer,87.1,ns
+f64,128,0,build,26.1,ns
+f64,128,0,union,36.3,ns
+f64,128,0,intersection,30.8,ns
+f64,128,0,difference,33.7,ns
+f64,128,0,complement,27.4,ns
+f64,128,0,cardinality,13.1,ns
+f64,128,0,subset,76.6,ns
+f64,128,0,chain1000,31577.9,ns
+f64,128,0,memory,1024.0,bytes
+kernel,128,0,build,34.9,ns
+kernel,128,0,union,15.7,ns
+kernel,128,0,intersection,15.7,ns
+kernel,128,0,difference,16.1,ns
+kernel,128,0,complement,9.1,ns
+kernel,128,0,cardinality,3.1,ns
+kernel,128,0,subset,4.3,ns
+kernel,128,0,chain1000,15212.4,ns
+kernel,128,0,chain1000 in place,4800.6,ns
+kernel,128,0,to f64,65.9,ns
+kernel,128,0,from f64,111.1,ns
+kernel,128,0,memory,16.0,bytes
+kernel,128,0,write buffer,1682.1,ns
+kernel,128,0,read buffer,1441.5,ns
+fixedbitset,128,0,build,16.4,ns
+fixedbitset,128,0,union,16.7,ns
+fixedbitset,128,0,intersection,15.4,ns
+fixedbitset,128,0,difference,15.3,ns
+fixedbitset,128,0,complement,13.8,ns
+fixedbitset,128,0,cardinality,3.3,ns
+fixedbitset,128,0,subset,3.1,ns
+fixedbitset,128,0,chain1000,2432.9,ns
+fixedbitset,128,0,memory,16.0,bytes
+roaring,128,0,build,3.1,ns
+roaring,128,0,union,8.0,ns
+roaring,128,0,intersection,7.7,ns
+roaring,128,0,difference,7.4,ns
+roaring,128,0,complement,25.7,ns
+roaring,128,0,cardinality,0.3,ns
+roaring,128,0,subset,2.7,ns
+roaring,128,0,chain1000,7962.4,ns
+roaring,128,0,memory,8.0,bytes
+roaring,128,0,write buffer,17.2,ns
+roaring,128,0,read buffer,9.0,ns
+f64,128,0.001,build,26.2,ns
+f64,128,0.001,union,34.8,ns
+f64,128,0.001,intersection,34.0,ns
+f64,128,0.001,difference,32.0,ns
+f64,128,0.001,complement,25.1,ns
+f64,128,0.001,cardinality,13.1,ns
+f64,128,0.001,subset,76.6,ns
+f64,128,0.001,chain1000,32917.9,ns
+f64,128,0.001,memory,1024.0,bytes
+kernel,128,0.001,build,34.9,ns
+kernel,128,0.001,union,15.7,ns
+kernel,128,0.001,intersection,16.5,ns
+kernel,128,0.001,difference,17.4,ns
+kernel,128,0.001,complement,9.9,ns
+kernel,128,0.001,cardinality,3.3,ns
+kernel,128,0.001,subset,4.6,ns
+kernel,128,0.001,chain1000,15759.7,ns
+kernel,128,0.001,chain1000 in place,4788.3,ns
+kernel,128,0.001,to f64,65.8,ns
+kernel,128,0.001,from f64,111.0,ns
+kernel,128,0.001,memory,16.0,bytes
+kernel,128,0.001,write buffer,1684.1,ns
+kernel,128,0.001,read buffer,1362.6,ns
+fixedbitset,128,0.001,build,14.5,ns
+fixedbitset,128,0.001,union,14.4,ns
+fixedbitset,128,0.001,intersection,14.4,ns
+fixedbitset,128,0.001,difference,14.4,ns
+fixedbitset,128,0.001,complement,11.1,ns
+fixedbitset,128,0.001,cardinality,2.9,ns
+fixedbitset,128,0.001,subset,2.8,ns
+fixedbitset,128,0.001,chain1000,2120.5,ns
+fixedbitset,128,0.001,memory,16.0,bytes
+roaring,128,0.001,build,3.0,ns
+roaring,128,0.001,union,7.9,ns
+roaring,128,0.001,intersection,7.7,ns
+roaring,128,0.001,difference,7.4,ns
+roaring,128,0.001,complement,25.5,ns
+roaring,128,0.001,cardinality,0.3,ns
+roaring,128,0.001,subset,2.6,ns
+roaring,128,0.001,chain1000,7952.5,ns
+roaring,128,0.001,memory,8.0,bytes
+roaring,128,0.001,write buffer,17.3,ns
+roaring,128,0.001,read buffer,9.0,ns
+f64,128,0.01,build,26.2,ns
+f64,128,0.01,union,35.7,ns
+f64,128,0.01,intersection,33.1,ns
+f64,128,0.01,difference,35.5,ns
+f64,128,0.01,complement,27.8,ns
+f64,128,0.01,cardinality,13.0,ns
+f64,128,0.01,subset,30.8,ns
+f64,128,0.01,chain1000,30450.7,ns
+f64,128,0.01,memory,1024.0,bytes
+kernel,128,0.01,build,34.6,ns
+kernel,128,0.01,union,15.6,ns
+kernel,128,0.01,intersection,15.6,ns
+kernel,128,0.01,difference,16.0,ns
+kernel,128,0.01,complement,9.2,ns
+kernel,128,0.01,cardinality,3.1,ns
+kernel,128,0.01,subset,4.2,ns
+kernel,128,0.01,chain1000,15113.0,ns
+kernel,128,0.01,chain1000 in place,4749.6,ns
+kernel,128,0.01,to f64,68.0,ns
+kernel,128,0.01,from f64,127.7,ns
+kernel,128,0.01,memory,16.0,bytes
+kernel,128,0.01,write buffer,1717.2,ns
+kernel,128,0.01,read buffer,1390.6,ns
+fixedbitset,128,0.01,build,14.5,ns
+fixedbitset,128,0.01,union,14.3,ns
+fixedbitset,128,0.01,intersection,14.4,ns
+fixedbitset,128,0.01,difference,14.4,ns
+fixedbitset,128,0.01,complement,11.1,ns
+fixedbitset,128,0.01,cardinality,2.9,ns
+fixedbitset,128,0.01,subset,1.9,ns
+fixedbitset,128,0.01,chain1000,2118.2,ns
+fixedbitset,128,0.01,memory,16.0,bytes
+roaring,128,0.01,build,25.5,ns
+roaring,128,0.01,union,37.7,ns
+roaring,128,0.01,intersection,18.5,ns
+roaring,128,0.01,difference,35.7,ns
+roaring,128,0.01,complement,98.9,ns
+roaring,128,0.01,cardinality,0.9,ns
+roaring,128,0.01,subset,4.7,ns
+roaring,128,0.01,chain1000,34942.0,ns
+roaring,128,0.01,memory,18.0,bytes
+roaring,128,0.01,write buffer,58.6,ns
+roaring,128,0.01,read buffer,35.9,ns
+f64,128,0.1,build,29.5,ns
+f64,128,0.1,union,36.3,ns
+f64,128,0.1,intersection,30.2,ns
+f64,128,0.1,difference,30.8,ns
+f64,128,0.1,complement,27.3,ns
+f64,128,0.1,cardinality,13.0,ns
+f64,128,0.1,subset,5.0,ns
+f64,128,0.1,chain1000,30849.2,ns
+f64,128,0.1,memory,1024.0,bytes
+kernel,128,0.1,build,60.8,ns
+kernel,128,0.1,union,15.6,ns
+kernel,128,0.1,intersection,15.6,ns
+kernel,128,0.1,difference,16.0,ns
+kernel,128,0.1,complement,9.1,ns
+kernel,128,0.1,cardinality,3.1,ns
+kernel,128,0.1,subset,4.2,ns
+kernel,128,0.1,chain1000,15186.9,ns
+kernel,128,0.1,chain1000 in place,5235.8,ns
+kernel,128,0.1,to f64,82.3,ns
+kernel,128,0.1,from f64,169.9,ns
+kernel,128,0.1,memory,16.0,bytes
+kernel,128,0.1,write buffer,2014.5,ns
+kernel,128,0.1,read buffer,1586.5,ns
+fixedbitset,128,0.1,build,22.0,ns
+fixedbitset,128,0.1,union,16.0,ns
+fixedbitset,128,0.1,intersection,16.2,ns
+fixedbitset,128,0.1,difference,15.6,ns
+fixedbitset,128,0.1,complement,12.4,ns
+fixedbitset,128,0.1,cardinality,3.0,ns
+fixedbitset,128,0.1,subset,1.9,ns
+fixedbitset,128,0.1,chain1000,2140.1,ns
+fixedbitset,128,0.1,memory,16.0,bytes
+roaring,128,0.1,build,139.6,ns
+roaring,128,0.1,union,68.0,ns
+roaring,128,0.1,intersection,51.0,ns
+roaring,128,0.1,difference,54.8,ns
+roaring,128,0.1,complement,124.2,ns
+roaring,128,0.1,cardinality,0.9,ns
+roaring,128,0.1,subset,4.7,ns
+roaring,128,0.1,chain1000,49896.3,ns
+roaring,128,0.1,memory,42.0,bytes
+roaring,128,0.1,write buffer,92.0,ns
+roaring,128,0.1,read buffer,43.1,ns
+f64,128,0.5,build,42.6,ns
+f64,128,0.5,union,39.0,ns
+f64,128,0.5,intersection,33.5,ns
+f64,128,0.5,difference,33.6,ns
+f64,128,0.5,complement,27.5,ns
+f64,128,0.5,cardinality,13.0,ns
+f64,128,0.5,subset,1.2,ns
+f64,128,0.5,chain1000,30511.9,ns
+f64,128,0.5,memory,1024.0,bytes
+kernel,128,0.5,build,205.2,ns
+kernel,128,0.5,union,15.7,ns
+kernel,128,0.5,intersection,15.6,ns
+kernel,128,0.5,difference,16.1,ns
+kernel,128,0.5,complement,9.1,ns
+kernel,128,0.5,cardinality,3.1,ns
+kernel,128,0.5,subset,4.2,ns
+kernel,128,0.5,chain1000,15108.9,ns
+kernel,128,0.5,chain1000 in place,4804.1,ns
+kernel,128,0.5,to f64,125.3,ns
+kernel,128,0.5,from f64,232.2,ns
+kernel,128,0.5,memory,16.0,bytes
+kernel,128,0.5,write buffer,1729.6,ns
+kernel,128,0.5,read buffer,1425.0,ns
+fixedbitset,128,0.5,build,72.9,ns
+fixedbitset,128,0.5,union,14.4,ns
+fixedbitset,128,0.5,intersection,14.4,ns
+fixedbitset,128,0.5,difference,14.4,ns
+fixedbitset,128,0.5,complement,11.1,ns
+fixedbitset,128,0.5,cardinality,2.9,ns
+fixedbitset,128,0.5,subset,1.9,ns
+fixedbitset,128,0.5,chain1000,2124.5,ns
+fixedbitset,128,0.5,memory,16.0,bytes
+roaring,128,0.5,build,884.0,ns
+roaring,128,0.5,union,202.1,ns
+roaring,128,0.5,intersection,139.8,ns
+roaring,128,0.5,difference,129.5,ns
+roaring,128,0.5,complement,162.8,ns
+roaring,128,0.5,cardinality,0.9,ns
+roaring,128,0.5,subset,3.7,ns
+roaring,128,0.5,chain1000,109625.7,ns
+roaring,128,0.5,memory,136.0,bytes
+roaring,128,0.5,write buffer,152.2,ns
+roaring,128,0.5,read buffer,86.4,ns
+f64,128,0.9,build,65.6,ns
+f64,128,0.9,union,41.0,ns
+f64,128,0.9,intersection,30.2,ns
+f64,128,0.9,difference,33.1,ns
+f64,128,0.9,complement,27.8,ns
+f64,128,0.9,cardinality,13.1,ns
+f64,128,0.9,subset,3.0,ns
+f64,128,0.9,chain1000,30900.1,ns
+f64,128,0.9,memory,1024.0,bytes
+kernel,128,0.9,build,375.8,ns
+kernel,128,0.9,union,15.6,ns
+kernel,128,0.9,intersection,15.6,ns
+kernel,128,0.9,difference,16.0,ns
+kernel,128,0.9,complement,9.1,ns
+kernel,128,0.9,cardinality,3.1,ns
+kernel,128,0.9,subset,4.2,ns
+kernel,128,0.9,chain1000,15180.6,ns
+kernel,128,0.9,chain1000 in place,4649.8,ns
+kernel,128,0.9,to f64,161.3,ns
+kernel,128,0.9,from f64,282.7,ns
+kernel,128,0.9,memory,16.0,bytes
+kernel,128,0.9,write buffer,1726.1,ns
+kernel,128,0.9,read buffer,1386.7,ns
+fixedbitset,128,0.9,build,165.1,ns
+fixedbitset,128,0.9,union,14.4,ns
+fixedbitset,128,0.9,intersection,14.4,ns
+fixedbitset,128,0.9,difference,14.4,ns
+fixedbitset,128,0.9,complement,11.1,ns
+fixedbitset,128,0.9,cardinality,2.9,ns
+fixedbitset,128,0.9,subset,1.9,ns
+fixedbitset,128,0.9,chain1000,2133.4,ns
+fixedbitset,128,0.9,memory,16.0,bytes
+roaring,128,0.9,build,1962.0,ns
+roaring,128,0.9,union,229.9,ns
+roaring,128,0.9,intersection,170.2,ns
+roaring,128,0.9,difference,130.6,ns
+roaring,128,0.9,complement,140.0,ns
+roaring,128,0.9,cardinality,0.9,ns
+roaring,128,0.9,subset,4.8,ns
+roaring,128,0.9,chain1000,157608.4,ns
+roaring,128,0.9,memory,246.0,bytes
+roaring,128,0.9,write buffer,189.8,ns
+roaring,128,0.9,read buffer,114.1,ns
+f64,128,1,build,69.0,ns
+f64,128,1,union,39.3,ns
+f64,128,1,intersection,31.7,ns
+f64,128,1,difference,32.6,ns
+f64,128,1,complement,30.2,ns
+f64,128,1,cardinality,13.0,ns
+f64,128,1,subset,98.9,ns
+f64,128,1,chain1000,30815.0,ns
+f64,128,1,memory,1024.0,bytes
+kernel,128,1,build,409.2,ns
+kernel,128,1,union,15.6,ns
+kernel,128,1,intersection,15.6,ns
+kernel,128,1,difference,16.1,ns
+kernel,128,1,complement,9.1,ns
+kernel,128,1,cardinality,3.4,ns
+kernel,128,1,subset,5.2,ns
+kernel,128,1,chain1000,18588.2,ns
+kernel,128,1,chain1000 in place,5826.3,ns
+kernel,128,1,to f64,209.1,ns
+kernel,128,1,from f64,382.3,ns
+kernel,128,1,memory,16.0,bytes
+kernel,128,1,write buffer,1881.2,ns
+kernel,128,1,read buffer,1612.4,ns
+fixedbitset,128,1,build,192.8,ns
+fixedbitset,128,1,union,14.4,ns
+fixedbitset,128,1,intersection,14.4,ns
+fixedbitset,128,1,difference,14.4,ns
+fixedbitset,128,1,complement,11.1,ns
+fixedbitset,128,1,cardinality,2.9,ns
+fixedbitset,128,1,subset,2.8,ns
+fixedbitset,128,1,chain1000,2137.5,ns
+fixedbitset,128,1,memory,16.0,bytes
+roaring,128,1,build,2245.1,ns
+roaring,128,1,union,180.1,ns
+roaring,128,1,intersection,165.8,ns
+roaring,128,1,difference,128.1,ns
+roaring,128,1,complement,128.1,ns
+roaring,128,1,cardinality,0.9,ns
+roaring,128,1,subset,229.2,ns
+roaring,128,1,chain1000,174914.2,ns
+roaring,128,1,memory,272.0,bytes
+roaring,128,1,write buffer,219.0,ns
+roaring,128,1,read buffer,122.7,ns
+f64,1000,0,build,56.2,ns
+f64,1000,0,union,225.1,ns
+f64,1000,0,intersection,211.4,ns
+f64,1000,0,difference,212.0,ns
+f64,1000,0,complement,157.7,ns
+f64,1000,0,cardinality,110.6,ns
+f64,1000,0,subset,538.1,ns
+f64,1000,0,chain1000,214743.8,ns
+f64,1000,0,memory,8000.0,bytes
+kernel,1000,0,build,37.4,ns
+kernel,1000,0,union,17.2,ns
+kernel,1000,0,intersection,16.9,ns
+kernel,1000,0,difference,17.6,ns
+kernel,1000,0,complement,11.0,ns
+kernel,1000,0,cardinality,10.1,ns
+kernel,1000,0,subset,8.5,ns
+kernel,1000,0,chain1000,16337.5,ns
+kernel,1000,0,chain1000 in place,6196.6,ns
+kernel,1000,0,to f64,393.8,ns
+kernel,1000,0,from f64,696.4,ns
+kernel,1000,0,memory,128.0,bytes
+kernel,1000,0,write buffer,1843.0,ns
+kernel,1000,0,read buffer,1501.4,ns
+fixedbitset,1000,0,build,16.1,ns
+fixedbitset,1000,0,union,15.1,ns
+fixedbitset,1000,0,intersection,15.1,ns
+fixedbitset,1000,0,difference,15.1,ns
+fixedbitset,1000,0,complement,19.1,ns
+fixedbitset,1000,0,cardinality,22.5,ns
+fixedbitset,1000,0,subset,6.4,ns
+fixedbitset,1000,0,chain1000,4459.0,ns
+fixedbitset,1000,0,memory,128.0,bytes
+roaring,1000,0,build,2.9,ns
+roaring,1000,0,union,7.9,ns
+roaring,1000,0,intersection,7.7,ns
+roaring,1000,0,difference,7.4,ns
+roaring,1000,0,complement,44.2,ns
+roaring,1000,0,cardinality,0.3,ns
+roaring,1000,0,subset,2.6,ns
+roaring,1000,0,chain1000,7953.7,ns
+roaring,1000,0,memory,8.0,bytes
+roaring,1000,0,write buffer,17.2,ns
+roaring,1000,0,read buffer,9.0,ns
+f64,1000,0.001,build,57.4,ns
+f64,1000,0.001,union,225.2,ns
+f64,1000,0.001,intersection,211.7,ns
+f64,1000,0.001,difference,211.6,ns
+f64,1000,0.001,complement,157.8,ns
+f64,1000,0.001,cardinality,110.5,ns
+f64,1000,0.001,subset,474.9,ns
+f64,1000,0.001,chain1000,214125.9,ns
+f64,1000,0.001,memory,8000.0,bytes
+kernel,1000,0.001,build,37.7,ns
+kernel,1000,0.001,union,17.2,ns
+kernel,1000,0.001,intersection,17.0,ns
+kernel,1000,0.001,difference,17.6,ns
+kernel,1000,0.001,complement,11.2,ns
+kernel,1000,0.001,cardinality,10.1,ns
+kernel,1000,0.001,subset,9.5,ns
+kernel,1000,0.001,chain1000,16271.6,ns
+kernel,1000,0.001,chain1000 in place,6198.5,ns
+kernel,1000,0.001,to f64,393.6,ns
+kernel,1000,0.001,from f64,713.5,ns
+kernel,1000,0.001,memory,128.0,bytes
+kernel,1000,0.001,write buffer,1878.5,ns
+kernel,1000,0.001,read buffer,1533.1,ns
+fixedbitset,1000,0.001,build,16.0,ns
+fixedbitset,1000,0.001,union,15.1,ns
+fixedbitset,1000,0.001,intersection,15.1,ns
+fixedbitset,1000,0.001,difference,15.1,ns
+fixedbitset,1000,0.001,complement,18.9,ns
+fixedbitset,1000,0.001,cardinality,22.5,ns
+fixedbitset,1000,0.001,subset,5.8,ns
+fixedbitset,1000,0.001,chain1000,4489.7,ns
+fixedbitset,1000,0.001,memory,128.0,bytes
+roaring,1000,0.001,build,25.5,ns
+roaring,1000,0.001,union,37.3,ns
+roaring,1000,0.001,intersection,17.1,ns
+roaring,1000,0.001,difference,36.1,ns
+roaring,1000,0.001,complement,984.4,ns
+roaring,1000,0.001,cardinality,0.9,ns
+roaring,1000,0.001,subset,4.3,ns
+roaring,1000,0.001,chain1000,33024.8,ns
+roaring,1000,0.001,memory,18.0,bytes
+roaring,1000,0.001,write buffer,59.7,ns
+roaring,1000,0.001,read buffer,35.7,ns
+f64,1000,0.01,build,59.2,ns
+f64,1000,0.01,union,225.2,ns
+f64,1000,0.01,intersection,211.9,ns
+f64,1000,0.01,difference,212.3,ns
+f64,1000,0.01,complement,157.7,ns
+f64,1000,0.01,cardinality,110.4,ns
+f64,1000,0.01,subset,29.6,ns
+f64,1000,0.01,chain1000,212725.3,ns
+f64,1000,0.01,memory,8000.0,bytes
+kernel,1000,0.01,build,62.2,ns
+kernel,1000,0.01,union,17.2,ns
+kernel,1000,0.01,intersection,17.8,ns
+kernel,1000,0.01,difference,20.7,ns
+kernel,1000,0.01,complement,13.6,ns
+kernel,1000,0.01,cardinality,12.0,ns
+kernel,1000,0.01,subset,5.3,ns
+kernel,1000,0.01,chain1000,20802.8,ns
+kernel,1000,0.01,chain1000 in place,7695.6,ns
+kernel,1000,0.01,to f64,440.6,ns
+kernel,1000,0.01,from f64,911.6,ns
+kernel,1000,0.01,memory,128.0,bytes
+kernel,1000,0.01,write buffer,1836.5,ns
+kernel,1000,0.01,read buffer,1543.5,ns
+fixedbitset,1000,0.01,build,16.7,ns
+fixedbitset,1000,0.01,union,15.1,ns
+fixedbitset,1000,0.01,intersection,15.1,ns
+fixedbitset,1000,0.01,difference,15.1,ns
+fixedbitset,1000,0.01,complement,19.0,ns
+fixedbitset,1000,0.01,cardinality,22.5,ns
+fixedbitset,1000,0.01,subset,1.9,ns
+fixedbitset,1000,0.01,chain1000,4485.3,ns
+fixedbitset,1000,0.01,memory,128.0,bytes
+roaring,1000,0.01,build,141.9,ns
+roaring,1000,0.01,union,52.8,ns
+roaring,1000,0.01,intersection,32.2,ns
+roaring,1000,0.01,difference,49.9,ns
+roaring,1000,0.01,complement,1125.1,ns
+roaring,1000,0.01,cardinality,0.9,ns
+roaring,1000,0.01,subset,3.0,ns
+roaring,1000,0.01,chain1000,41014.0,ns
+roaring,1000,0.01,memory,42.0,bytes
+roaring,1000,0.01,write buffer,81.8,ns
+roaring,1000,0.01,read buffer,42.8,ns
+f64,1000,0.1,build,93.1,ns
+f64,1000,0.1,union,225.0,ns
+f64,1000,0.1,intersection,211.9,ns
+f64,1000,0.1,difference,211.7,ns
+f64,1000,0.1,complement,158.2,ns
+f64,1000,0.1,cardinality,110.5,ns
+f64,1000,0.1,subset,5.0,ns
+f64,1000,0.1,chain1000,215127.5,ns
+f64,1000,0.1,memory,8000.0,bytes
+kernel,1000,0.1,build,342.6,ns
+kernel,1000,0.1,union,17.1,ns
+kernel,1000,0.1,intersection,17.0,ns
+kernel,1000,0.1,difference,17.6,ns
+kernel,1000,0.1,complement,11.1,ns
+kernel,1000,0.1,cardinality,10.1,ns
+kernel,1000,0.1,subset,4.2,ns
+kernel,1000,0.1,chain1000,16336.2,ns
+kernel,1000,0.1,chain1000 in place,6205.3,ns
+kernel,1000,0.1,to f64,487.0,ns
+kernel,1000,0.1,from f64,1121.3,ns
+kernel,1000,0.1,memory,128.0,bytes
+kernel,1000,0.1,write buffer,1932.2,ns
+kernel,1000,0.1,read buffer,1545.9,ns
+fixedbitset,1000,0.1,build,86.2,ns
+fixedbitset,1000,0.1,union,15.1,ns
+fixedbitset,1000,0.1,intersection,15.1,ns
+fixedbitset,1000,0.1,difference,15.1,ns
+fixedbitset,1000,0.1,complement,18.8,ns
+fixedbitset,1000,0.1,cardinality,22.5,ns
+fixedbitset,1000,0.1,subset,1.9,ns
+fixedbitset,1000,0.1,chain1000,4461.3,ns
+fixedbitset,1000,0.1,memory,128.0,bytes
+roaring,1000,0.1,build,1809.6,ns
+roaring,1000,0.1,union,287.2,ns
+roaring,1000,0.1,intersection,206.6,ns
+roaring,1000,0.1,difference,214.1,ns
+roaring,1000,0.1,complement,1131.7,ns
+roaring,1000,0.1,cardinality,0.9,ns
+roaring,1000,0.1,subset,2.9,ns
+roaring,1000,0.1,chain1000,116629.8,ns
+roaring,1000,0.1,memory,230.0,bytes
+roaring,1000,0.1,write buffer,196.8,ns
+roaring,1000,0.1,read buffer,110.4,ns
+f64,1000,0.5,build,201.0,ns
+f64,1000,0.5,union,225.2,ns
+f64,1000,0.5,intersection,211.2,ns
+f64,1000,0.5,difference,211.4,ns
+f64,1000,0.5,complement,157.5,ns
+f64,1000,0.5,cardinality,110.7,ns
+f64,1000,0.5,subset,1.2,ns
+f64,1000,0.5,chain1000,215210.1,ns
+f64,1000,0.5,memory,8000.0,bytes
+kernel,1000,0.5,build,1511.8,ns
+kernel,1000,0.5,union,17.1,ns
+kernel,1000,0.5,intersection,16.9,ns
+kernel,1000,0.5,difference,17.6,ns
+kernel,1000,0.5,complement,11.1,ns
+kernel,1000,0.5,cardinality,10.0,ns
+kernel,1000,0.5,subset,4.3,ns
+kernel,1000,0.5,chain1000,16217.9,ns
+kernel,1000,0.5,chain1000 in place,6193.4,ns
+kernel,1000,0.5,to f64,885.3,ns
+kernel,1000,0.5,from f64,1788.6,ns
+kernel,1000,0.5,memory,128.0,bytes
+kernel,1000,0.5,write buffer,1971.1,ns
+kernel,1000,0.5,read buffer,1630.6,ns
+fixedbitset,1000,0.5,build,539.7,ns
+fixedbitset,1000,0.5,union,17.2,ns
+fixedbitset,1000,0.5,intersection,17.8,ns
+fixedbitset,1000,0.5,difference,17.7,ns
+fixedbitset,1000,0.5,complement,20.6,ns
+fixedbitset,1000,0.5,cardinality,24.3,ns
+fixedbitset,1000,0.5,subset,2.0,ns
+fixedbitset,1000,0.5,chain1000,4947.8,ns
+fixedbitset,1000,0.5,memory,128.0,bytes
+roaring,1000,0.5,build,10940.9,ns
+roaring,1000,0.5,union,1407.4,ns
+roaring,1000,0.5,intersection,981.0,ns
+roaring,1000,0.5,difference,873.9,ns
+roaring,1000,0.5,complement,1136.0,ns
+roaring,1000,0.5,cardinality,0.9,ns
+roaring,1000,0.5,subset,3.7,ns
+roaring,1000,0.5,chain1000,543315.2,ns
+roaring,1000,0.5,memory,1000.0,bytes
+roaring,1000,0.5,write buffer,463.8,ns
+roaring,1000,0.5,read buffer,395.6,ns
+f64,1000,0.9,build,310.5,ns
+f64,1000,0.9,union,224.8,ns
+f64,1000,0.9,intersection,211.9,ns
+f64,1000,0.9,difference,212.3,ns
+f64,1000,0.9,complement,157.7,ns
+f64,1000,0.9,cardinality,110.5,ns
+f64,1000,0.9,subset,2.9,ns
+f64,1000,0.9,chain1000,216244.0,ns
+f64,1000,0.9,memory,8000.0,bytes
+kernel,1000,0.9,build,2735.7,ns
+kernel,1000,0.9,union,19.8,ns
+kernel,1000,0.9,intersection,21.4,ns
+kernel,1000,0.9,difference,21.1,ns
+kernel,1000,0.9,complement,12.9,ns
+kernel,1000,0.9,cardinality,12.2,ns
+kernel,1000,0.9,subset,4.7,ns
+kernel,1000,0.9,chain1000,19017.0,ns
+kernel,1000,0.9,chain1000 in place,6806.7,ns
+kernel,1000,0.9,to f64,1224.8,ns
+kernel,1000,0.9,from f64,2271.3,ns
+kernel,1000,0.9,memory,128.0,bytes
+kernel,1000,0.9,write buffer,1818.3,ns
+kernel,1000,0.9,read buffer,1487.4,ns
+fixedbitset,1000,0.9,build,1117.2,ns
+fixedbitset,1000,0.9,union,15.9,ns
+fixedbitset,1000,0.9,intersection,16.0,ns
+fixedbitset,1000,0.9,difference,15.9,ns
+fixedbitset,1000,0.9,complement,18.5,ns
+fixedbitset,1000,0.9,cardinality,22.5,ns
+fixedbitset,1000,0.9,subset,1.9,ns
+fixedbitset,1000,0.9,chain1000,4463.7,ns
+fixedbitset,1000,0.9,memory,128.0,bytes
+roaring,1000,0.9,build,21245.6,ns
+roaring,1000,0.9,union,1615.7,ns
+roaring,1000,0.9,intersection,1140.8,ns
+roaring,1000,0.9,difference,866.5,ns
+roaring,1000,0.9,complement,866.4,ns
+roaring,1000,0.9,cardinality,0.9,ns
+roaring,1000,0.9,subset,4.8,ns
+roaring,1000,0.9,chain1000,959388.4,ns
+roaring,1000,0.9,memory,1802.0,bytes
+roaring,1000,0.9,write buffer,676.3,ns
+roaring,1000,0.9,read buffer,681.4,ns
+f64,1000,1,build,341.4,ns
+f64,1000,1,union,228.0,ns
+f64,1000,1,intersection,214.6,ns
+f64,1000,1,difference,215.9,ns
+f64,1000,1,complement,158.6,ns
+f64,1000,1,cardinality,110.7,ns
+f64,1000,1,subset,687.1,ns
+f64,1000,1,chain1000,216536.0,ns
+f64,1000,1,memory,8000.0,bytes
+kernel,1000,1,build,3014.5,ns
+kernel,1000,1,union,17.2,ns
+kernel,1000,1,intersection,16.9,ns
+kernel,1000,1,difference,17.7,ns
+kernel,1000,1,complement,11.0,ns
+kernel,1000,1,cardinality,10.0,ns
+kernel,1000,1,subset,8.5,ns
+kernel,1000,1,chain1000,16295.4,ns
+kernel,1000,1,chain1000 in place,6139.8,ns
+kernel,1000,1,to f64,1226.6,ns
+kernel,1000,1,from f64,2289.9,ns
+kernel,1000,1,memory,128.0,bytes
+kernel,1000,1,write buffer,1900.5,ns
+kernel,1000,1,read buffer,1502.4,ns
+fixedbitset,1000,1,build,1296.6,ns
+fixedbitset,1000,1,union,15.9,ns
+fixedbitset,1000,1,intersection,16.0,ns
+fixedbitset,1000,1,difference,15.9,ns
+fixedbitset,1000,1,complement,18.8,ns
+fixedbitset,1000,1,cardinality,22.5,ns
+fixedbitset,1000,1,subset,6.4,ns
+fixedbitset,1000,1,chain1000,4500.6,ns
+fixedbitset,1000,1,memory,128.0,bytes
+roaring,1000,1,build,23923.6,ns
+roaring,1000,1,union,1112.1,ns
+roaring,1000,1,intersection,987.8,ns
+roaring,1000,1,difference,840.7,ns
+roaring,1000,1,complement,841.2,ns
+roaring,1000,1,cardinality,0.9,ns
+roaring,1000,1,subset,1698.6,ns
+roaring,1000,1,chain1000,1055206.3,ns
+roaring,1000,1,memory,2016.0,bytes
+roaring,1000,1,write buffer,726.1,ns
+roaring,1000,1,read buffer,736.8,ns
+f64,10000,0,build,1319.7,ns
+f64,10000,0,union,2381.3,ns
+f64,10000,0,intersection,2360.5,ns
+f64,10000,0,difference,2350.8,ns
+f64,10000,0,complement,1641.7,ns
+f64,10000,0,cardinality,1131.8,ns
+f64,10000,0,subset,5337.2,ns
+f64,10000,0,chain1000,2401285.0,ns
+f64,10000,0,memory,80000.0,bytes
+kernel,10000,0,build,52.0,ns
+kernel,10000,0,union,63.8,ns
+kernel,10000,0,intersection,64.3,ns
+kernel,10000,0,difference,56.4,ns
+kernel,10000,0,complement,44.6,ns
+kernel,10000,0,cardinality,95.4,ns
+kernel,10000,0,subset,58.4,ns
+kernel,10000,0,chain1000,59255.1,ns
+kernel,10000,0,chain1000 in place,24916.0,ns
+kernel,10000,0,to f64,3628.5,ns
+kernel,10000,0,from f64,7709.4,ns
+kernel,10000,0,memory,1256.0,bytes
+kernel,10000,0,write buffer,3503.8,ns
+kernel,10000,0,read buffer,2542.6,ns
+fixedbitset,10000,0,build,33.0,ns
+fixedbitset,10000,0,union,56.6,ns
+fixedbitset,10000,0,intersection,55.7,ns
+fixedbitset,10000,0,difference,53.9,ns
+fixedbitset,10000,0,complement,133.9,ns
+fixedbitset,10000,0,cardinality,220.1,ns
+fixedbitset,10000,0,subset,46.4,ns
+fixedbitset,10000,0,chain1000,23129.8,ns
+fixedbitset,10000,0,memory,1252.0,bytes
+roaring,10000,0,build,2.9,ns
+roaring,10000,0,union,7.9,ns
+roaring,10000,0,intersection,7.7,ns
+roaring,10000,0,difference,7.4,ns
+roaring,10000,0,complement,90.9,ns
+roaring,10000,0,cardinality,0.3,ns
+roaring,10000,0,subset,2.6,ns
+roaring,10000,0,chain1000,7947.9,ns
+roaring,10000,0,memory,8.0,bytes
+roaring,10000,0,write buffer,17.3,ns
+roaring,10000,0,read buffer,9.0,ns
+f64,10000,0.001,build,1317.1,ns
+f64,10000,0.001,union,2406.8,ns
+f64,10000,0.001,intersection,2366.9,ns
+f64,10000,0.001,difference,2365.1,ns
+f64,10000,0.001,complement,1566.1,ns
+f64,10000,0.001,cardinality,1128.2,ns
+f64,10000,0.001,subset,476.5,ns
+f64,10000,0.001,chain1000,2363797.5,ns
+f64,10000,0.001,memory,80000.0,bytes
+kernel,10000,0.001,build,86.5,ns
+kernel,10000,0.001,union,71.6,ns
+kernel,10000,0.001,intersection,69.6,ns
+kernel,10000,0.001,difference,64.2,ns
+kernel,10000,0.001,complement,50.8,ns
+kernel,10000,0.001,cardinality,106.5,ns
+kernel,10000,0.001,subset,9.7,ns
+kernel,10000,0.001,chain1000,66137.6,ns
+kernel,10000,0.001,chain1000 in place,27887.0,ns
+kernel,10000,0.001,to f64,3643.7,ns
+kernel,10000,0.001,from f64,6977.2,ns
+kernel,10000,0.001,memory,1256.0,bytes
+kernel,10000,0.001,write buffer,3457.1,ns
+kernel,10000,0.001,read buffer,2507.7,ns
+fixedbitset,10000,0.001,build,37.5,ns
+fixedbitset,10000,0.001,union,62.8,ns
+fixedbitset,10000,0.001,intersection,63.8,ns
+fixedbitset,10000,0.001,difference,61.8,ns
+fixedbitset,10000,0.001,complement,149.8,ns
+fixedbitset,10000,0.001,cardinality,226.2,ns
+fixedbitset,10000,0.001,subset,6.1,ns
+fixedbitset,10000,0.001,chain1000,25032.6,ns
+fixedbitset,10000,0.001,memory,1252.0,bytes
+roaring,10000,0.001,build,120.5,ns
+roaring,10000,0.001,union,60.8,ns
+roaring,10000,0.001,intersection,35.8,ns
+roaring,10000,0.001,difference,52.0,ns
+roaring,10000,0.001,complement,104.5,ns
+roaring,10000,0.001,cardinality,0.9,ns
+roaring,10000,0.001,subset,3.2,ns
+roaring,10000,0.001,chain1000,45495.0,ns
+roaring,10000,0.001,memory,36.0,bytes
+roaring,10000,0.001,write buffer,97.5,ns
+roaring,10000,0.001,read buffer,42.9,ns
+f64,10000,0.01,build,1329.8,ns
+f64,10000,0.01,union,2417.8,ns
+f64,10000,0.01,intersection,2398.7,ns
+f64,10000,0.01,difference,2382.1,ns
+f64,10000,0.01,complement,1566.6,ns
+f64,10000,0.01,cardinality,1126.8,ns
+f64,10000,0.01,subset,32.5,ns
+f64,10000,0.01,chain1000,2430201.5,ns
+f64,10000,0.01,memory,80000.0,bytes
+kernel,10000,0.01,build,430.2,ns
+kernel,10000,0.01,union,63.6,ns
+kernel,10000,0.01,intersection,63.6,ns
+kernel,10000,0.01,difference,55.1,ns
+kernel,10000,0.01,complement,44.5,ns
+kernel,10000,0.01,cardinality,95.2,ns
+kernel,10000,0.01,subset,4.2,ns
+kernel,10000,0.01,chain1000,58431.0,ns
+kernel,10000,0.01,chain1000 in place,24827.4,ns
+kernel,10000,0.01,to f64,3722.5,ns
+kernel,10000,0.01,from f64,8235.1,ns
+kernel,10000,0.01,memory,1256.0,bytes
+kernel,10000,0.01,write buffer,3479.7,ns
+kernel,10000,0.01,read buffer,2488.2,ns
+fixedbitset,10000,0.01,build,110.3,ns
+fixedbitset,10000,0.01,union,54.5,ns
+fixedbitset,10000,0.01,intersection,55.9,ns
+fixedbitset,10000,0.01,difference,53.0,ns
+fixedbitset,10000,0.01,complement,136.1,ns
+fixedbitset,10000,0.01,cardinality,220.0,ns
+fixedbitset,10000,0.01,subset,1.9,ns
+fixedbitset,10000,0.01,chain1000,23064.8,ns
+fixedbitset,10000,0.01,memory,1252.0,bytes
+roaring,10000,0.01,build,1955.6,ns
+roaring,10000,0.01,union,352.9,ns
+roaring,10000,0.01,intersection,244.0,ns
+roaring,10000,0.01,difference,256.0,ns
+roaring,10000,0.01,complement,142.2,ns
+roaring,10000,0.01,cardinality,0.9,ns
+roaring,10000,0.01,subset,3.0,ns
+roaring,10000,0.01,chain1000,138266.8,ns
+roaring,10000,0.01,memory,246.0,bytes
+roaring,10000,0.01,write buffer,214.0,ns
+roaring,10000,0.01,read buffer,118.8,ns
+f64,10000,0.1,build,1998.8,ns
+f64,10000,0.1,union,2396.8,ns
+f64,10000,0.1,intersection,2397.1,ns
+f64,10000,0.1,difference,2393.9,ns
+f64,10000,0.1,complement,1558.0,ns
+f64,10000,0.1,cardinality,1129.5,ns
+f64,10000,0.1,subset,5.0,ns
+f64,10000,0.1,chain1000,2367835.5,ns
+f64,10000,0.1,memory,80000.0,bytes
+kernel,10000,0.1,build,3008.9,ns
+kernel,10000,0.1,union,56.3,ns
+kernel,10000,0.1,intersection,56.8,ns
+kernel,10000,0.1,difference,49.1,ns
+kernel,10000,0.1,complement,38.2,ns
+kernel,10000,0.1,cardinality,95.3,ns
+kernel,10000,0.1,subset,4.3,ns
+kernel,10000,0.1,chain1000,57511.5,ns
+kernel,10000,0.1,chain1000 in place,24729.0,ns
+kernel,10000,0.1,to f64,4439.7,ns
+kernel,10000,0.1,from f64,15291.1,ns
+kernel,10000,0.1,memory,1256.0,bytes
+kernel,10000,0.1,write buffer,3502.8,ns
+kernel,10000,0.1,read buffer,2532.3,ns
+fixedbitset,10000,0.1,build,656.7,ns
+fixedbitset,10000,0.1,union,55.8,ns
+fixedbitset,10000,0.1,intersection,54.6,ns
+fixedbitset,10000,0.1,difference,52.9,ns
+fixedbitset,10000,0.1,complement,135.5,ns
+fixedbitset,10000,0.1,cardinality,220.0,ns
+fixedbitset,10000,0.1,subset,1.9,ns
+fixedbitset,10000,0.1,chain1000,22966.0,ns
+fixedbitset,10000,0.1,memory,1252.0,bytes
+roaring,10000,0.1,build,22867.4,ns
+roaring,10000,0.1,union,3110.6,ns
+roaring,10000,0.1,intersection,2178.0,ns
+roaring,10000,0.1,difference,2194.5,ns
+roaring,10000,0.1,complement,619.1,ns
+roaring,10000,0.1,cardinality,0.9,ns
+roaring,10000,0.1,subset,4.9,ns
+roaring,10000,0.1,chain1000,1125841.9,ns
+roaring,10000,0.1,memory,1952.0,bytes
+roaring,10000,0.1,write buffer,825.5,ns
+roaring,10000,0.1,read buffer,733.8,ns
+f64,10000,0.5,build,3058.7,ns
+f64,10000,0.5,union,2444.7,ns
+f64,10000,0.5,intersection,2430.8,ns
+f64,10000,0.5,difference,2881.0,ns
+f64,10000,0.5,complement,1824.6,ns
+f64,10000,0.5,cardinality,1445.6,ns
+f64,10000,0.5,subset,1.4,ns
+f64,10000,0.5,chain1000,2751612.0,ns
+f64,10000,0.5,memory,80000.0,bytes
+kernel,10000,0.5,build,17283.3,ns
+kernel,10000,0.5,union,67.4,ns
+kernel,10000,0.5,intersection,65.5,ns
+kernel,10000,0.5,difference,54.4,ns
+kernel,10000,0.5,complement,41.6,ns
+kernel,10000,0.5,cardinality,104.0,ns
+kernel,10000,0.5,subset,4.5,ns
+kernel,10000,0.5,chain1000,57894.9,ns
+kernel,10000,0.5,chain1000 in place,24730.1,ns
+kernel,10000,0.5,to f64,8465.2,ns
+kernel,10000,0.5,from f64,40103.5,ns
+kernel,10000,0.5,memory,1256.0,bytes
+kernel,10000,0.5,write buffer,3508.2,ns
+kernel,10000,0.5,read buffer,2525.3,ns
+fixedbitset,10000,0.5,build,5197.0,ns
+fixedbitset,10000,0.5,union,55.1,ns
+fixedbitset,10000,0.5,intersection,54.5,ns
+fixedbitset,10000,0.5,difference,52.9,ns
+fixedbitset,10000,0.5,complement,134.7,ns
+fixedbitset,10000,0.5,cardinality,220.1,ns
+fixedbitset,10000,0.5,subset,1.9,ns
+fixedbitset,10000,0.5,chain1000,23409.9,ns
+fixedbitset,10000,0.5,memory,1252.0,bytes
+roaring,10000,0.5,build,120217.9,ns
+roaring,10000,0.5,union,783.3,ns
+roaring,10000,0.5,intersection,2443.5,ns
+roaring,10000,0.5,difference,2471.8,ns
+roaring,10000,0.5,complement,783.5,ns
+roaring,10000,0.5,cardinality,0.9,ns
+roaring,10000,0.5,subset,4.2,ns
+roaring,10000,0.5,chain1000,783688.1,ns
+roaring,10000,0.5,memory,8208.0,bytes
+roaring,10000,0.5,write buffer,960.6,ns
+roaring,10000,0.5,read buffer,754.6,ns
+f64,10000,0.9,build,3485.5,ns
+f64,10000,0.9,union,2400.3,ns
+f64,10000,0.9,intersection,2417.0,ns
+f64,10000,0.9,difference,2413.6,ns
+f64,10000,0.9,complement,1575.4,ns
+f64,10000,0.9,cardinality,1129.7,ns
+f64,10000,0.9,subset,3.0,ns
+f64,10000,0.9,chain1000,2404283.0,ns
+f64,10000,0.9,memory,80000.0,bytes
+kernel,10000,0.9,build,28378.9,ns
+kernel,10000,0.9,union,56.8,ns
+kernel,10000,0.9,intersection,56.4,ns
+kernel,10000,0.9,difference,49.6,ns
+kernel,10000,0.9,complement,38.3,ns
+kernel,10000,0.9,cardinality,97.0,ns
+kernel,10000,0.9,subset,4.5,ns
+kernel,10000,0.9,chain1000,63132.2,ns
+kernel,10000,0.9,chain1000 in place,27998.6,ns
+kernel,10000,0.9,to f64,11864.2,ns
+kernel,10000,0.9,from f64,28846.6,ns
+kernel,10000,0.9,memory,1256.0,bytes
+kernel,10000,0.9,write buffer,3719.5,ns
+kernel,10000,0.9,read buffer,2677.4,ns
+fixedbitset,10000,0.9,build,11364.4,ns
+fixedbitset,10000,0.9,union,58.9,ns
+fixedbitset,10000,0.9,intersection,61.9,ns
+fixedbitset,10000,0.9,difference,59.5,ns
+fixedbitset,10000,0.9,complement,146.8,ns
+fixedbitset,10000,0.9,cardinality,220.4,ns
+fixedbitset,10000,0.9,subset,1.9,ns
+fixedbitset,10000,0.9,chain1000,23566.2,ns
+fixedbitset,10000,0.9,memory,1252.0,bytes
+roaring,10000,0.9,build,130753.1,ns
+roaring,10000,0.9,union,783.9,ns
+roaring,10000,0.9,intersection,780.8,ns
+roaring,10000,0.9,difference,1564.3,ns
+roaring,10000,0.9,complement,1626.0,ns
+roaring,10000,0.9,cardinality,0.9,ns
+roaring,10000,0.9,subset,4.0,ns
+roaring,10000,0.9,chain1000,783504.1,ns
+roaring,10000,0.9,memory,8208.0,bytes
+roaring,10000,0.9,write buffer,980.3,ns
+roaring,10000,0.9,read buffer,753.7,ns
+f64,10000,1,build,3886.4,ns
+f64,10000,1,union,2507.3,ns
+f64,10000,1,intersection,2680.5,ns
+f64,10000,1,difference,2748.0,ns
+f64,10000,1,complement,1799.1,ns
+f64,10000,1,cardinality,1259.7,ns
+f64,10000,1,subset,7049.8,ns
+f64,10000,1,chain1000,2492180.5,ns
+f64,10000,1,memory,80000.0,bytes
+kernel,10000,1,build,33608.4,ns
+kernel,10000,1,union,63.5,ns
+kernel,10000,1,intersection,63.3,ns
+kernel,10000,1,difference,54.3,ns
+kernel,10000,1,complement,38.2,ns
+kernel,10000,1,cardinality,95.4,ns
+kernel,10000,1,subset,58.4,ns
+kernel,10000,1,chain1000,57653.3,ns
+kernel,10000,1,chain1000 in place,24786.0,ns
+kernel,10000,1,to f64,11825.1,ns
+kernel,10000,1,from f64,22719.8,ns
+kernel,10000,1,memory,1256.0,bytes
+kernel,10000,1,write buffer,3522.8,ns
+kernel,10000,1,read buffer,2532.2,ns
+fixedbitset,10000,1,build,12772.8,ns
+fixedbitset,10000,1,union,55.2,ns
+fixedbitset,10000,1,intersection,55.2,ns
+fixedbitset,10000,1,difference,53.0,ns
+fixedbitset,10000,1,complement,132.5,ns
+fixedbitset,10000,1,cardinality,219.9,ns
+fixedbitset,10000,1,subset,45.3,ns
+fixedbitset,10000,1,chain1000,23011.1,ns
+fixedbitset,10000,1,memory,1252.0,bytes
+roaring,10000,1,build,133010.2,ns
+roaring,10000,1,union,783.8,ns
+roaring,10000,1,intersection,781.5,ns
+roaring,10000,1,difference,1056.0,ns
+roaring,10000,1,complement,1054.8,ns
+roaring,10000,1,cardinality,0.9,ns
+roaring,10000,1,subset,197.0,ns
+roaring,10000,1,chain1000,785572.4,ns
+roaring,10000,1,memory,8208.0,bytes
+roaring,10000,1,write buffer,961.8,ns
+roaring,10000,1,read buffer,754.0,ns
+f64,100000,0,build,12965.8,ns
+f64,100000,0,union,20042.1,ns
+f64,100000,0,intersection,25793.0,ns
+f64,100000,0,difference,22191.4,ns
+f64,100000,0,complement,17259.1,ns
+f64,100000,0,cardinality,13171.5,ns
+f64,100000,0,subset,64422.6,ns
+f64,100000,0,chain1000,40336499.0,ns
+f64,100000,0,memory,800000.0,bytes
+kernel,100000,0,build,107.3,ns
+kernel,100000,0,union,219.7,ns
+kernel,100000,0,intersection,220.0,ns
+kernel,100000,0,difference,238.6,ns
+kernel,100000,0,complement,170.7,ns
+kernel,100000,0,cardinality,927.3,ns
+kernel,100000,0,subset,430.3,ns
+kernel,100000,0,chain1000,218970.3,ns
+kernel,100000,0,chain1000 in place,207002.8,ns
+kernel,100000,0,to f64,36545.2,ns
+kernel,100000,0,from f64,66906.0,ns
+kernel,100000,0,memory,12504.0,bytes
+kernel,100000,0,write buffer,19328.8,ns
+kernel,100000,0,read buffer,12427.4,ns
+fixedbitset,100000,0,build,79.2,ns
+fixedbitset,100000,0,union,316.6,ns
+fixedbitset,100000,0,intersection,316.6,ns
+fixedbitset,100000,0,difference,292.0,ns
+fixedbitset,100000,0,complement,1152.3,ns
+fixedbitset,100000,0,cardinality,2096.3,ns
+fixedbitset,100000,0,subset,370.1,ns
+fixedbitset,100000,0,chain1000,208225.8,ns
+fixedbitset,100000,0,memory,12500.0,bytes
+roaring,100000,0,build,2.9,ns
+roaring,100000,0,union,7.9,ns
+roaring,100000,0,intersection,7.7,ns
+roaring,100000,0,difference,7.4,ns
+roaring,100000,0,complement,179.9,ns
+roaring,100000,0,cardinality,0.3,ns
+roaring,100000,0,subset,2.6,ns
+roaring,100000,0,chain1000,7957.4,ns
+roaring,100000,0,memory,8.0,bytes
+roaring,100000,0,write buffer,17.3,ns
+roaring,100000,0,read buffer,9.0,ns
+f64,100000,0.001,build,13132.5,ns
+f64,100000,0.001,union,40695.3,ns
+f64,100000,0.001,intersection,41299.9,ns
+f64,100000,0.001,difference,40389.0,ns
+f64,100000,0.001,complement,27639.0,ns
+f64,100000,0.001,cardinality,11708.4,ns
+f64,100000,0.001,subset,474.9,ns
+f64,100000,0.001,chain1000,40330588.0,ns
+f64,100000,0.001,memory,800000.0,bytes
+kernel,100000,0.001,build,363.3,ns
+kernel,100000,0.001,union,214.9,ns
+kernel,100000,0.001,intersection,215.8,ns
+kernel,100000,0.001,difference,236.1,ns
+kernel,100000,0.001,complement,168.9,ns
+kernel,100000,0.001,cardinality,926.8,ns
+kernel,100000,0.001,subset,9.6,ns
+kernel,100000,0.001,chain1000,219180.7,ns
+kernel,100000,0.001,chain1000 in place,207820.4,ns
+kernel,100000,0.001,to f64,36715.8,ns
+kernel,100000,0.001,from f64,69019.8,ns
+kernel,100000,0.001,memory,12504.0,bytes
+kernel,100000,0.001,write buffer,19414.9,ns
+kernel,100000,0.001,read buffer,12442.1,ns
+fixedbitset,100000,0.001,build,140.5,ns
+fixedbitset,100000,0.001,union,321.3,ns
+fixedbitset,100000,0.001,intersection,319.8,ns
+fixedbitset,100000,0.001,difference,293.9,ns
+fixedbitset,100000,0.001,complement,1156.6,ns
+fixedbitset,100000,0.001,cardinality,2103.6,ns
+fixedbitset,100000,0.001,subset,5.8,ns
+fixedbitset,100000,0.001,chain1000,206202.7,ns
+fixedbitset,100000,0.001,memory,12500.0,bytes
+roaring,100000,0.001,build,1485.3,ns
+roaring,100000,0.001,union,363.9,ns
+roaring,100000,0.001,intersection,242.2,ns
+roaring,100000,0.001,difference,274.6,ns
+roaring,100000,0.001,complement,231.9,ns
+roaring,100000,0.001,cardinality,1.1,ns
+roaring,100000,0.001,subset,4.7,ns
+roaring,100000,0.001,chain1000,179679.8,ns
+roaring,100000,0.001,memory,222.0,bytes
+roaring,100000,0.001,write buffer,186.1,ns
+roaring,100000,0.001,read buffer,113.1,ns
+f64,100000,0.01,build,13981.6,ns
+f64,100000,0.01,union,47763.8,ns
+f64,100000,0.01,intersection,47923.4,ns
+f64,100000,0.01,difference,49626.8,ns
+f64,100000,0.01,complement,32237.4,ns
+f64,100000,0.01,cardinality,13264.6,ns
+f64,100000,0.01,subset,33.4,ns
+f64,100000,0.01,chain1000,50590921.0,ns
+f64,100000,0.01,memory,800000.0,bytes
+kernel,100000,0.01,build,2894.1,ns
+kernel,100000,0.01,union,214.6,ns
+kernel,100000,0.01,intersection,216.3,ns
+kernel,100000,0.01,difference,236.7,ns
+kernel,100000,0.01,complement,169.9,ns
+kernel,100000,0.01,cardinality,926.3,ns
+kernel,100000,0.01,subset,4.3,ns
+kernel,100000,0.01,chain1000,218957.3,ns
+kernel,100000,0.01,chain1000 in place,205994.6,ns
+kernel,100000,0.01,to f64,37784.2,ns
+kernel,100000,0.01,from f64,81150.4,ns
+kernel,100000,0.01,memory,12504.0,bytes
+kernel,100000,0.01,write buffer,19290.9,ns
+kernel,100000,0.01,read buffer,12421.9,ns
+fixedbitset,100000,0.01,build,693.3,ns
+fixedbitset,100000,0.01,union,321.5,ns
+fixedbitset,100000,0.01,intersection,315.6,ns
+fixedbitset,100000,0.01,difference,294.2,ns
+fixedbitset,100000,0.01,complement,1156.2,ns
+fixedbitset,100000,0.01,cardinality,2103.9,ns
+fixedbitset,100000,0.01,subset,1.9,ns
+fixedbitset,100000,0.01,chain1000,206957.2,ns
+fixedbitset,100000,0.01,memory,12500.0,bytes
+roaring,100000,0.01,build,22222.3,ns
+roaring,100000,0.01,union,3276.9,ns
+roaring,100000,0.01,intersection,2605.8,ns
+roaring,100000,0.01,difference,3643.3,ns
+roaring,100000,0.01,complement,1003.0,ns
+roaring,100000,0.01,cardinality,1.7,ns
+roaring,100000,0.01,subset,4.1,ns
+roaring,100000,0.01,chain1000,1360262.4,ns
+roaring,100000,0.01,memory,2044.0,bytes
+roaring,100000,0.01,write buffer,918.9,ns
+roaring,100000,0.01,read buffer,935.2,ns
+f64,100000,0.1,build,24499.0,ns
+f64,100000,0.1,union,59299.2,ns
+f64,100000,0.1,intersection,74845.9,ns
+f64,100000,0.1,difference,44382.9,ns
+f64,100000,0.1,complement,27035.9,ns
+f64,100000,0.1,cardinality,11791.1,ns
+f64,100000,0.1,subset,5.0,ns
+f64,100000,0.1,chain1000,48872767.0,ns
+f64,100000,0.1,memory,800000.0,bytes
+kernel,100000,0.1,build,29165.7,ns
+kernel,100000,0.1,union,215.2,ns
+kernel,100000,0.1,intersection,216.0,ns
+kernel,100000,0.1,difference,236.1,ns
+kernel,100000,0.1,complement,169.9,ns
+kernel,100000,0.1,cardinality,927.2,ns
+kernel,100000,0.1,subset,4.3,ns
+kernel,100000,0.1,chain1000,219316.7,ns
+kernel,100000,0.1,chain1000 in place,207093.2,ns
+kernel,100000,0.1,to f64,47379.8,ns
+kernel,100000,0.1,from f64,194144.3,ns
+kernel,100000,0.1,memory,12504.0,bytes
+kernel,100000,0.1,write buffer,19336.8,ns
+kernel,100000,0.1,read buffer,12421.3,ns
+fixedbitset,100000,0.1,build,6728.3,ns
+fixedbitset,100000,0.1,union,319.7,ns
+fixedbitset,100000,0.1,intersection,317.9,ns
+fixedbitset,100000,0.1,difference,293.6,ns
+fixedbitset,100000,0.1,complement,1156.6,ns
+fixedbitset,100000,0.1,cardinality,2104.1,ns
+fixedbitset,100000,0.1,subset,1.9,ns
+fixedbitset,100000,0.1,chain1000,205996.1,ns
+fixedbitset,100000,0.1,memory,12500.0,bytes
+roaring,100000,0.1,build,224313.1,ns
+roaring,100000,0.1,union,23914.0,ns
+roaring,100000,0.1,intersection,15963.4,ns
+roaring,100000,0.1,difference,10878.7,ns
+roaring,100000,0.1,complement,2707.1,ns
+roaring,100000,0.1,cardinality,1.1,ns
+roaring,100000,0.1,subset,4.3,ns
+roaring,100000,0.1,chain1000,4274986.2,ns
+roaring,100000,0.1,memory,15264.0,bytes
+roaring,100000,0.1,write buffer,2840.8,ns
+roaring,100000,0.1,read buffer,3230.1,ns
+f64,100000,0.5,build,31186.9,ns
+f64,100000,0.5,union,47581.0,ns
+f64,100000,0.5,intersection,46186.2,ns
+f64,100000,0.5,difference,46537.0,ns
+f64,100000,0.5,complement,28143.9,ns
+f64,100000,0.5,cardinality,12103.7,ns
+f64,100000,0.5,subset,1.2,ns
+f64,100000,0.5,chain1000,48726477.0,ns
+f64,100000,0.5,memory,800000.0,bytes
+kernel,100000,0.5,build,151481.6,ns
+kernel,100000,0.5,union,214.7,ns
+kernel,100000,0.5,intersection,215.7,ns
+kernel,100000,0.5,difference,236.2,ns
+kernel,100000,0.5,complement,170.6,ns
+kernel,100000,0.5,cardinality,926.1,ns
+kernel,100000,0.5,subset,4.4,ns
+kernel,100000,0.5,chain1000,218324.8,ns
+kernel,100000,0.5,chain1000 in place,207735.0,ns
+kernel,100000,0.5,to f64,84726.9,ns
+kernel,100000,0.5,from f64,514339.3,ns
+kernel,100000,0.5,memory,12504.0,bytes
+kernel,100000,0.5,write buffer,19341.8,ns
+kernel,100000,0.5,read buffer,12387.5,ns
+fixedbitset,100000,0.5,build,52245.5,ns
+fixedbitset,100000,0.5,union,323.0,ns
+fixedbitset,100000,0.5,intersection,323.7,ns
+fixedbitset,100000,0.5,difference,293.9,ns
+fixedbitset,100000,0.5,complement,1154.8,ns
+fixedbitset,100000,0.5,cardinality,2089.5,ns
+fixedbitset,100000,0.5,subset,1.9,ns
+fixedbitset,100000,0.5,chain1000,209525.6,ns
+fixedbitset,100000,0.5,memory,12500.0,bytes
+roaring,100000,0.5,build,331826.9,ns
+roaring,100000,0.5,union,1594.3,ns
+roaring,100000,0.5,intersection,1592.6,ns
+roaring,100000,0.5,difference,1599.2,ns
+roaring,100000,0.5,complement,1560.6,ns
+roaring,100000,0.5,cardinality,1.1,ns
+roaring,100000,0.5,subset,3.2,ns
+roaring,100000,0.5,chain1000,1536446.2,ns
+roaring,100000,0.5,memory,16408.0,bytes
+roaring,100000,0.5,write buffer,1941.4,ns
+roaring,100000,0.5,read buffer,1511.2,ns
+f64,100000,0.9,build,42504.0,ns
+f64,100000,0.9,union,47403.5,ns
+f64,100000,0.9,intersection,46302.8,ns
+f64,100000,0.9,difference,46214.6,ns
+f64,100000,0.9,complement,27617.0,ns
+f64,100000,0.9,cardinality,12082.7,ns
+f64,100000,0.9,subset,2.4,ns
+f64,100000,0.9,chain1000,49088722.0,ns
+f64,100000,0.9,memory,800000.0,bytes
+kernel,100000,0.9,build,264447.9,ns
+kernel,100000,0.9,union,215.3,ns
+kernel,100000,0.9,intersection,216.2,ns
+kernel,100000,0.9,difference,235.7,ns
+kernel,100000,0.9,complement,171.3,ns
+kernel,100000,0.9,cardinality,924.5,ns
+kernel,100000,0.9,subset,4.3,ns
+kernel,100000,0.9,chain1000,217997.5,ns
+kernel,100000,0.9,chain1000 in place,204670.4,ns
+kernel,100000,0.9,to f64,111796.6,ns
+kernel,100000,0.9,from f64,295341.5,ns
+kernel,100000,0.9,memory,12504.0,bytes
+kernel,100000,0.9,write buffer,19283.8,ns
+kernel,100000,0.9,read buffer,12398.5,ns
+fixedbitset,100000,0.9,build,111034.1,ns
+fixedbitset,100000,0.9,union,322.3,ns
+fixedbitset,100000,0.9,intersection,320.3,ns
+fixedbitset,100000,0.9,difference,293.8,ns
+fixedbitset,100000,0.9,complement,1154.6,ns
+fixedbitset,100000,0.9,cardinality,2459.3,ns
+fixedbitset,100000,0.9,subset,2.2,ns
+fixedbitset,100000,0.9,chain1000,249417.8,ns
+fixedbitset,100000,0.9,memory,12500.0,bytes
+roaring,100000,0.9,build,479383.4,ns
+roaring,100000,0.9,union,2363.1,ns
+roaring,100000,0.9,intersection,2336.9,ns
+roaring,100000,0.9,difference,5470.4,ns
+roaring,100000,0.9,complement,5837.3,ns
+roaring,100000,0.9,cardinality,1.6,ns
+roaring,100000,0.9,subset,5.5,ns
+roaring,100000,0.9,chain1000,1725596.2,ns
+roaring,100000,0.9,memory,16408.0,bytes
+roaring,100000,0.9,write buffer,2142.7,ns
+roaring,100000,0.9,read buffer,1605.2,ns
+f64,100000,1,build,46682.2,ns
+f64,100000,1,union,51551.5,ns
+f64,100000,1,intersection,55449.7,ns
+f64,100000,1,difference,54974.1,ns
+f64,100000,1,complement,31796.8,ns
+f64,100000,1,cardinality,13783.5,ns
+f64,100000,1,subset,71921.5,ns
+f64,100000,1,chain1000,54418111.0,ns
+f64,100000,1,memory,800000.0,bytes
+kernel,100000,1,build,338854.0,ns
+kernel,100000,1,union,240.6,ns
+kernel,100000,1,intersection,214.9,ns
+kernel,100000,1,difference,235.3,ns
+kernel,100000,1,complement,171.2,ns
+kernel,100000,1,cardinality,924.3,ns
+kernel,100000,1,subset,429.5,ns
+kernel,100000,1,chain1000,218231.4,ns
+kernel,100000,1,chain1000 in place,205448.5,ns
+kernel,100000,1,to f64,118659.4,ns
+kernel,100000,1,from f64,227229.8,ns
+kernel,100000,1,memory,12504.0,bytes
+kernel,100000,1,write buffer,19244.2,ns
+kernel,100000,1,read buffer,12400.0,ns
+fixedbitset,100000,1,build,127723.4,ns
+fixedbitset,100000,1,union,322.4,ns
+fixedbitset,100000,1,intersection,321.6,ns
+fixedbitset,100000,1,difference,294.0,ns
+fixedbitset,100000,1,complement,1199.4,ns
+fixedbitset,100000,1,cardinality,2091.7,ns
+fixedbitset,100000,1,subset,335.9,ns
+fixedbitset,100000,1,chain1000,207957.1,ns
+fixedbitset,100000,1,memory,12500.0,bytes
+roaring,100000,1,build,431482.8,ns
+roaring,100000,1,union,1598.5,ns
+roaring,100000,1,intersection,1592.0,ns
+roaring,100000,1,difference,2125.9,ns
+roaring,100000,1,complement,2105.2,ns
+roaring,100000,1,cardinality,1.1,ns
+roaring,100000,1,subset,409.8,ns
+roaring,100000,1,chain1000,1537013.2,ns
+roaring,100000,1,memory,16408.0,bytes
+roaring,100000,1,write buffer,1951.1,ns
+roaring,100000,1,read buffer,1512.6,ns
+f64,1000000,0,build,398900.8,ns
+f64,1000000,0,union,237852.7,ns
+f64,1000000,0,intersection,239976.6,ns
+f64,1000000,0,difference,257112.9,ns
+f64,1000000,0,complement,274019.0,ns
+f64,1000000,0,cardinality,127364.1,ns
+f64,1000000,0,subset,532050.4,ns
+f64,1000000,0,chain1000,835372444.0,ns
+f64,1000000,0,memory,8000000.0,bytes
+kernel,1000000,0,build,2069.0,ns
+kernel,1000000,0,union,3156.6,ns
+kernel,1000000,0,intersection,3705.8,ns
+kernel,1000000,0,difference,3493.6,ns
+kernel,1000000,0,complement,2855.5,ns
+kernel,1000000,0,cardinality,10200.0,ns
+kernel,1000000,0,subset,5265.4,ns
+kernel,1000000,0,chain1000,3494976.8,ns
+kernel,1000000,0,chain1000 in place,3252951.2,ns
+kernel,1000000,0,to f64,593108.5,ns
+kernel,1000000,0,from f64,686735.1,ns
+kernel,1000000,0,memory,125000.0,bytes
+kernel,1000000,0,write buffer,187485.6,ns
+kernel,1000000,0,read buffer,112185.1,ns
+fixedbitset,1000000,0,build,2042.1,ns
+fixedbitset,1000000,0,union,5298.5,ns
+fixedbitset,1000000,0,intersection,5258.3,ns
+fixedbitset,1000000,0,difference,5263.8,ns
+fixedbitset,1000000,0,complement,4567.3,ns
+fixedbitset,1000000,0,cardinality,9261.0,ns
+fixedbitset,1000000,0,subset,3222.2,ns
+fixedbitset,1000000,0,chain1000,2902293.0,ns
+fixedbitset,1000000,0,memory,125000.0,bytes
+roaring,1000000,0,build,2.9,ns
+roaring,1000000,0,union,7.9,ns
+roaring,1000000,0,intersection,7.7,ns
+roaring,1000000,0,difference,7.4,ns
+roaring,1000000,0,complement,3017.2,ns
+roaring,1000000,0,cardinality,0.3,ns
+roaring,1000000,0,subset,2.6,ns
+roaring,1000000,0,chain1000,7952.3,ns
+roaring,1000000,0,memory,8.0,bytes
+roaring,1000000,0,write buffer,17.2,ns
+roaring,1000000,0,read buffer,9.0,ns
+f64,1000000,0.001,build,403218.0,ns
+f64,1000000,0.001,union,1048357.5,ns
+f64,1000000,0.001,intersection,1016829.6,ns
+f64,1000000,0.001,difference,1043430.4,ns
+f64,1000000,0.001,complement,822721.5,ns
+f64,1000000,0.001,cardinality,200151.0,ns
+f64,1000000,0.001,subset,475.3,ns
+f64,1000000,0.001,chain1000,1111275570.0,ns
+f64,1000000,0.001,memory,8000000.0,bytes
+kernel,1000000,0.001,build,4818.4,ns
+kernel,1000000,0.001,union,3075.1,ns
+kernel,1000000,0.001,intersection,3090.0,ns
+kernel,1000000,0.001,difference,3067.0,ns
+kernel,1000000,0.001,complement,2336.7,ns
+kernel,1000000,0.001,cardinality,9247.5,ns
+kernel,1000000,0.001,subset,9.5,ns
+kernel,1000000,0.001,chain1000,3096057.8,ns
+kernel,1000000,0.001,chain1000 in place,2922847.0,ns
+kernel,1000000,0.001,to f64,830874.7,ns
+kernel,1000000,0.001,from f64,912847.8,ns
+kernel,1000000,0.001,memory,125000.0,bytes
+kernel,1000000,0.001,write buffer,188203.4,ns
+kernel,1000000,0.001,read buffer,112914.0,ns
+fixedbitset,1000000,0.001,build,4231.6,ns
+fixedbitset,1000000,0.001,union,5324.2,ns
+fixedbitset,1000000,0.001,intersection,5305.5,ns
+fixedbitset,1000000,0.001,difference,5890.0,ns
+fixedbitset,1000000,0.001,complement,8792.2,ns
+fixedbitset,1000000,0.001,cardinality,9352.7,ns
+fixedbitset,1000000,0.001,subset,5.8,ns
+fixedbitset,1000000,0.001,chain1000,3190437.2,ns
+fixedbitset,1000000,0.001,memory,125000.0,bytes
+roaring,1000000,0.001,build,16149.4,ns
+roaring,1000000,0.001,union,3630.4,ns
+roaring,1000000,0.001,intersection,2425.4,ns
+roaring,1000000,0.001,difference,2682.9,ns
+roaring,1000000,0.001,complement,3250.2,ns
+roaring,1000000,0.001,cardinality,3.2,ns
+roaring,1000000,0.001,subset,4.7,ns
+roaring,1000000,0.001,chain1000,1569963.6,ns
+roaring,1000000,0.001,memory,2184.0,bytes
+roaring,1000000,0.001,write buffer,844.9,ns
+roaring,1000000,0.001,read buffer,1074.6,ns
+f64,1000000,0.01,build,505617.3,ns
+f64,1000000,0.01,union,1389720.5,ns
+f64,1000000,0.01,intersection,1386649.8,ns
+f64,1000000,0.01,difference,1443513.8,ns
+f64,1000000,0.01,complement,778415.9,ns
+f64,1000000,0.01,cardinality,203388.2,ns
+f64,1000000,0.01,subset,32.1,ns
+f64,1000000,0.01,chain1000,1364410835.0,ns
+f64,1000000,0.01,memory,8000000.0,bytes
+kernel,1000000,0.01,build,31316.9,ns
+kernel,1000000,0.01,union,3071.8,ns
+kernel,1000000,0.01,intersection,3079.4,ns
+kernel,1000000,0.01,difference,3083.2,ns
+kernel,1000000,0.01,complement,2333.3,ns
+kernel,1000000,0.01,cardinality,9255.4,ns
+kernel,1000000,0.01,subset,4.3,ns
+kernel,1000000,0.01,chain1000,3143650.2,ns
+kernel,1000000,0.01,chain1000 in place,5668207.0,ns
+kernel,1000000,0.01,to f64,972940.1,ns
+kernel,1000000,0.01,from f64,1722041.7,ns
+kernel,1000000,0.01,memory,125000.0,bytes
+kernel,1000000,0.01,write buffer,203059.7,ns
+kernel,1000000,0.01,read buffer,120861.9,ns
+fixedbitset,1000000,0.01,build,9507.8,ns
+fixedbitset,1000000,0.01,union,5941.2,ns
+fixedbitset,1000000,0.01,intersection,5288.8,ns
+fixedbitset,1000000,0.01,difference,5280.4,ns
+fixedbitset,1000000,0.01,complement,4573.4,ns
+fixedbitset,1000000,0.01,cardinality,9269.6,ns
+fixedbitset,1000000,0.01,subset,1.9,ns
+fixedbitset,1000000,0.01,chain1000,2898189.0,ns
+fixedbitset,1000000,0.01,memory,125000.0,bytes
+roaring,1000000,0.01,build,233511.9,ns
+roaring,1000000,0.01,union,109155.1,ns
+roaring,1000000,0.01,intersection,84004.5,ns
+roaring,1000000,0.01,difference,97403.0,ns
+roaring,1000000,0.01,complement,7245.9,ns
+roaring,1000000,0.01,cardinality,3.2,ns
+roaring,1000000,0.01,subset,2.9,ns
+roaring,1000000,0.01,chain1000,11103211.0,ns
+roaring,1000000,0.01,memory,20532.0,bytes
+roaring,1000000,0.01,write buffer,6843.6,ns
+roaring,1000000,0.01,read buffer,7972.1,ns
+f64,1000000,0.1,build,998212.9,ns
+f64,1000000,0.1,union,1294251.4,ns
+f64,1000000,0.1,intersection,1325634.1,ns
+f64,1000000,0.1,difference,1368128.0,ns
+f64,1000000,0.1,complement,730300.4,ns
+f64,1000000,0.1,cardinality,198288.8,ns
+f64,1000000,0.1,subset,5.0,ns
+f64,1000000,0.1,chain1000,1385129345.0,ns
+f64,1000000,0.1,memory,8000000.0,bytes
+kernel,1000000,0.1,build,292722.2,ns
+kernel,1000000,0.1,union,3391.2,ns
+kernel,1000000,0.1,intersection,3884.7,ns
+kernel,1000000,0.1,difference,3596.2,ns
+kernel,1000000,0.1,complement,2958.6,ns
+kernel,1000000,0.1,cardinality,10924.5,ns
+kernel,1000000,0.1,subset,5.1,ns
+kernel,1000000,0.1,chain1000,3596568.5,ns
+kernel,1000000,0.1,chain1000 in place,3491201.8,ns
+kernel,1000000,0.1,to f64,615837.6,ns
+kernel,1000000,0.1,from f64,2052185.6,ns
+kernel,1000000,0.1,memory,125000.0,bytes
+kernel,1000000,0.1,write buffer,187857.1,ns
+kernel,1000000,0.1,read buffer,112360.0,ns
+fixedbitset,1000000,0.1,build,68606.5,ns
+fixedbitset,1000000,0.1,union,5311.5,ns
+fixedbitset,1000000,0.1,intersection,5254.4,ns
+fixedbitset,1000000,0.1,difference,5281.0,ns
+fixedbitset,1000000,0.1,complement,4559.2,ns
+fixedbitset,1000000,0.1,cardinality,9254.2,ns
+fixedbitset,1000000,0.1,subset,1.9,ns
+fixedbitset,1000000,0.1,chain1000,2900969.0,ns
+fixedbitset,1000000,0.1,memory,125000.0,bytes
+roaring,1000000,0.1,build,1900965.9,ns
+roaring,1000000,0.1,union,17862.1,ns
+roaring,1000000,0.1,intersection,98781.5,ns
+roaring,1000000,0.1,difference,16348.0,ns
+roaring,1000000,0.1,complement,13461.9,ns
+roaring,1000000,0.1,cardinality,3.2,ns
+roaring,1000000,0.1,subset,4.3,ns
+roaring,1000000,0.1,chain1000,14408431.0,ns
+roaring,1000000,0.1,memory,126282.0,bytes
+roaring,1000000,0.1,write buffer,13491.8,ns
+roaring,1000000,0.1,read buffer,13674.2,ns
+f64,1000000,0.5,build,1175903.1,ns
+f64,1000000,0.5,union,1328137.4,ns
+f64,1000000,0.5,intersection,1357204.1,ns
+f64,1000000,0.5,difference,1374639.4,ns
+f64,1000000,0.5,complement,687878.9,ns
+f64,1000000,0.5,cardinality,202448.1,ns
+f64,1000000,0.5,subset,1.2,ns
+f64,1000000,0.5,chain1000,1410783489.0,ns
+f64,1000000,0.5,memory,8000000.0,bytes
+kernel,1000000,0.5,build,1478579.2,ns
+kernel,1000000,0.5,union,3052.8,ns
+kernel,1000000,0.5,intersection,3092.2,ns
+kernel,1000000,0.5,difference,3063.9,ns
+kernel,1000000,0.5,complement,2323.6,ns
+kernel,1000000,0.5,cardinality,9237.7,ns
+kernel,1000000,0.5,subset,4.4,ns
+kernel,1000000,0.5,chain1000,3125659.5,ns
+kernel,1000000,0.5,chain1000 in place,2918342.2,ns
+kernel,1000000,0.5,to f64,916766.2,ns
+kernel,1000000,0.5,from f64,5333890.5,ns
+kernel,1000000,0.5,memory,125000.0,bytes
+kernel,1000000,0.5,write buffer,186900.2,ns
+kernel,1000000,0.5,read buffer,112007.6,ns
+fixedbitset,1000000,0.5,build,528961.5,ns
+fixedbitset,1000000,0.5,union,5255.6,ns
+fixedbitset,1000000,0.5,intersection,5240.8,ns
+fixedbitset,1000000,0.5,difference,5294.2,ns
+fixedbitset,1000000,0.5,complement,4559.1,ns
+fixedbitset,1000000,0.5,cardinality,9268.2,ns
+fixedbitset,1000000,0.5,subset,1.8,ns
+fixedbitset,1000000,0.5,chain1000,2905253.0,ns
+fixedbitset,1000000,0.5,memory,125000.0,bytes
+roaring,1000000,0.5,build,2860935.0,ns
+roaring,1000000,0.5,union,13248.4,ns
+roaring,1000000,0.5,intersection,13248.1,ns
+roaring,1000000,0.5,difference,13220.8,ns
+roaring,1000000,0.5,complement,13225.6,ns
+roaring,1000000,0.5,cardinality,3.3,ns
+roaring,1000000,0.5,subset,3.2,ns
+roaring,1000000,0.5,chain1000,12687232.0,ns
+roaring,1000000,0.5,memory,131208.0,bytes
+roaring,1000000,0.5,write buffer,13313.0,ns
+roaring,1000000,0.5,read buffer,13167.6,ns
+f64,1000000,0.9,build,1330398.2,ns
+f64,1000000,0.9,union,1374514.9,ns
+f64,1000000,0.9,intersection,1445193.6,ns
+f64,1000000,0.9,difference,1316202.9,ns
+f64,1000000,0.9,complement,757899.6,ns
+f64,1000000,0.9,cardinality,194472.6,ns
+f64,1000000,0.9,subset,2.5,ns
+f64,1000000,0.9,chain1000,1493556989.0,ns
+f64,1000000,0.9,memory,8000000.0,bytes
+kernel,1000000,0.9,build,2643228.2,ns
+kernel,1000000,0.9,union,3136.2,ns
+kernel,1000000,0.9,intersection,3123.2,ns
+kernel,1000000,0.9,difference,3135.0,ns
+kernel,1000000,0.9,complement,2495.3,ns
+kernel,1000000,0.9,cardinality,9271.6,ns
+kernel,1000000,0.9,subset,4.2,ns
+kernel,1000000,0.9,chain1000,3117884.8,ns
+kernel,1000000,0.9,chain1000 in place,2916237.0,ns
+kernel,1000000,0.9,to f64,1184641.8,ns
+kernel,1000000,0.9,from f64,3088814.8,ns
+kernel,1000000,0.9,memory,125000.0,bytes
+kernel,1000000,0.9,write buffer,187760.8,ns
+kernel,1000000,0.9,read buffer,112410.9,ns
+fixedbitset,1000000,0.9,build,1125658.0,ns
+fixedbitset,1000000,0.9,union,5289.5,ns
+fixedbitset,1000000,0.9,intersection,5286.2,ns
+fixedbitset,1000000,0.9,difference,5255.9,ns
+fixedbitset,1000000,0.9,complement,4555.2,ns
+fixedbitset,1000000,0.9,cardinality,9266.7,ns
+fixedbitset,1000000,0.9,subset,1.9,ns
+fixedbitset,1000000,0.9,chain1000,2915760.0,ns
+fixedbitset,1000000,0.9,memory,125000.0,bytes
+roaring,1000000,0.9,build,3662504.2,ns
+roaring,1000000,0.9,union,13325.3,ns
+roaring,1000000,0.9,intersection,13230.6,ns
+roaring,1000000,0.9,difference,14462.1,ns
+roaring,1000000,0.9,complement,14583.4,ns
+roaring,1000000,0.9,cardinality,3.2,ns
+roaring,1000000,0.9,subset,4.2,ns
+roaring,1000000,0.9,chain1000,12638035.0,ns
+roaring,1000000,0.9,memory,131208.0,bytes
+roaring,1000000,0.9,write buffer,13366.3,ns
+roaring,1000000,0.9,read buffer,13208.8,ns
+f64,1000000,1,build,1347990.5,ns
+f64,1000000,1,union,1389184.4,ns
+f64,1000000,1,intersection,1360493.0,ns
+f64,1000000,1,difference,1363121.6,ns
+f64,1000000,1,complement,951091.4,ns
+f64,1000000,1,cardinality,198547.3,ns
+f64,1000000,1,subset,853231.7,ns
+f64,1000000,1,chain1000,1394284117.0,ns
+f64,1000000,1,memory,8000000.0,bytes
+kernel,1000000,1,build,2912694.8,ns
+kernel,1000000,1,union,3066.4,ns
+kernel,1000000,1,intersection,3053.9,ns
+kernel,1000000,1,difference,3050.2,ns
+kernel,1000000,1,complement,2323.9,ns
+kernel,1000000,1,cardinality,9228.8,ns
+kernel,1000000,1,subset,4935.5,ns
+kernel,1000000,1,chain1000,3098613.5,ns
+kernel,1000000,1,chain1000 in place,2924999.0,ns
+kernel,1000000,1,to f64,1289557.2,ns
+kernel,1000000,1,from f64,2379463.2,ns
+kernel,1000000,1,memory,125000.0,bytes
+kernel,1000000,1,write buffer,187319.6,ns
+kernel,1000000,1,read buffer,112210.0,ns
+fixedbitset,1000000,1,build,1300745.1,ns
+fixedbitset,1000000,1,union,5271.1,ns
+fixedbitset,1000000,1,intersection,5246.4,ns
+fixedbitset,1000000,1,difference,5279.6,ns
+fixedbitset,1000000,1,complement,4556.6,ns
+fixedbitset,1000000,1,cardinality,9290.0,ns
+fixedbitset,1000000,1,subset,3293.0,ns
+fixedbitset,1000000,1,chain1000,2884479.8,ns
+fixedbitset,1000000,1,memory,125000.0,bytes
+roaring,1000000,1,build,3894102.0,ns
+roaring,1000000,1,union,13245.1,ns
+roaring,1000000,1,intersection,13288.2,ns
+roaring,1000000,1,difference,17379.4,ns
+roaring,1000000,1,complement,17319.2,ns
+roaring,1000000,1,cardinality,3.3,ns
+roaring,1000000,1,subset,4498.4,ns
+roaring,1000000,1,chain1000,12688945.0,ns
+roaring,1000000,1,memory,131208.0,bytes
+roaring,1000000,1,write buffer,13268.0,ns
+roaring,1000000,1,read buffer,13257.0,ns
+kernel,100,0.001,product,2374.1,ns
+kernel,100,0.001,closure,7264.0,ns
+f64,100,0.001,product,781132.0,ns
+kernel,100,0.01,product,2451.4,ns
+kernel,100,0.01,closure,11331.0,ns
+f64,100,0.01,product,775028.0,ns
+kernel,100,0.1,product,4230.5,ns
+kernel,100,0.1,closure,25689.0,ns
+f64,100,0.1,product,622131.0,ns
+kernel,1000,0.001,product,33515.1,ns
+kernel,1000,0.001,closure,642863.0,ns
+f64,1000,0.001,product,689376631.0,ns
+kernel,1000,0.01,product,162678.3,ns
+kernel,1000,0.01,closure,2798661.0,ns
+f64,1000,0.01,product,694521732.0,ns
+kernel,1000,0.1,product,733241.0,ns
+kernel,1000,0.1,closure,2999306.0,ns
+f64,1000,0.1,product,92874930.0,ns
+kernel,10000,0.001,product,17223451.0,ns
+kernel,10000,0.001,closure,6267751617.0,ns
+kernel,10000,0.01,product,87732806.0,ns
+kernel,10000,0.01,closure,6718815093.0,ns
+kernel,10000,0.1,product,760422123.0,ns
+kernel,10000,0.1,closure,7831057031.0,ns

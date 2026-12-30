@@ -43,6 +43,16 @@ fn every_pair_of_subsets_of_five_agrees_with_btreeset() {
             assert_eq!(as_set(&s.intersection(t).unwrap()), so & to);
             assert_eq!(as_set(&s.difference(t).unwrap()), so - to);
             assert_eq!(as_set(&s.symmetric_difference(t).unwrap()), so ^ to);
+            for (f, want) in [
+                (Subset::union_with as fn(&mut Subset, &Subset) -> Result<(), _>, so | to),
+                (Subset::intersect_with, so & to),
+                (Subset::difference_with, so - to),
+                (Subset::symmetric_difference_with, so ^ to),
+            ] {
+                let mut x = s.clone();
+                f(&mut x, t).unwrap();
+                assert_eq!(as_set(&x), want);
+            }
             assert_eq!(s.is_subset(t).unwrap(), so.is_subset(to));
             assert_eq!(s.is_disjoint(t).unwrap(), so.is_disjoint(to));
             // BM04, De Morgan with respect to the set they are drawn from

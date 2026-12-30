@@ -218,7 +218,7 @@ dependencies = [
  "bitflags",
  "cexpr",
  "clang-sys",
- "itertools 0.11.0",
+ "itertools 0.13.0",
  "log",
  "prettyplease",
  "proc-macro2",
@@ -2323,6 +2323,7 @@ dependencies = [
  "clarabel",
  "diffsol",
  "faer",
+ "fixedbitset",
  "half",
  "jsonschema",
  "libm",
@@ -2341,6 +2342,7 @@ dependencies = [
  "rand_chacha 0.9.0",
  "rand_distr 0.5.1",
  "rand_xoshiro",
+ "roaring",
  "rustfft",
  "serde",
  "serde_json",
@@ -3390,6 +3392,16 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
+
+[[package]]
+name = "roaring"
+version = "0.10.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "19e8d2cfa184d94d0726d650a9f4a1be7f9b76ac9fdb954219878dc00c1c1e7b"
+dependencies = [
+ "bytemuck",
+ "byteorder",
+]
 
 [[package]]
 name = "robust"

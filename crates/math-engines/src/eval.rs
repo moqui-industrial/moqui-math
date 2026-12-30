@@ -3,6 +3,7 @@
 //! directional derivative (exact gradients for argmin, `J v` for diffsol), [`Jet`] those of any order, [`Quad`] keeps a polynomial of degree
 //! at most 2 in the unknowns (the conic form for Clarabel, the linear constraints for Pumpkin).
 
+use crate::boolean::{BoolArray, Universe};
 use crate::gradient::backward_walks;
 use crate::jet::{self, Jet};
 use crate::loss::{self, Reduction};
@@ -1069,6 +1070,17 @@ enum Logic {
 /// A boolean is held as 1 for true and 0 for false, without derivative.
 fn boolean<T: Elem>(b: bool) -> T {
     T::constant(if b { 1.0 } else { 0.0 })
+}
+
+/// What the boolean kernel gives of a transformation: an array kept packed, or a value.
+enum Fast<T> {
+    Bits(BoolArray),
+    Value(Tens<T>),
+}
+
+/// The numbers 1 and 0 of a packed array, for an operation that needs numbers.
+fn unpacked<T: Elem>(b: &BoolArray) -> Tens<T> {
+    Tens { shape: b.shape(), data: b.to_bools().into_iter().map(boolean).collect() }
 }
 
 /// The value at the point: a boolean is decided by values, never by a polynomial of the unknowns.
@@ -2241,6 +2253,9 @@ pub struct Eval<'v, 'a, T: Elem> {
     /// The most bytes the tape of a backward derivation takes (`max-tensor-bytes`).
     pub max_bytes: usize,
     cache: HashMap<String, Tens<T>>,
+    /// Values of logical operations held packed by the boolean kernel (docs/BooleanAlgebra.md): kept packed from one
+    /// logical operation to the next, numbers in `cache` only when an operation needs them.
+    bits: HashMap<String, BoolArray>,
     /// Of an integrand and its variable, the transformations to compute again at each point of the quadrature.
     dependents: HashMap<(String, String), Rc<[String]>>,
 }
@@ -2257,11 +2272,19 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             max_bytes: 1 << 28,
             dependents: HashMap::new(),
             cache: HashMap::new(),
+            bits: HashMap::new(),
         }
     }
 
     pub fn clear(&mut self) {
         self.cache.clear();
+        self.bits.clear();
+    }
+
+    /// Forgets what was computed of `t`, packed or not, and gives back its numbers if it had them.
+    fn forget(&mut self, t: &str) -> Option<Tens<T>> {
+        self.bits.remove(t);
+        self.cache.remove(t)
     }
 
     /// The value of transformation `id`, its operands first.
@@ -2269,7 +2292,14 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         if let Some(v) = self.overrides.get(id).or_else(|| self.cache.get(id)) {
             return Ok(v.clone());
         }
-        for t in self.view.evaluation_order(&[id.to_string()], &|t| self.overrides.contains_key(t) || self.cache.contains_key(t))? {
+        if let Some(b) = self.bits.get(id) {
+            let v = unpacked(b);
+            self.cache.insert(id.to_string(), v.clone());
+            return Ok(v);
+        }
+        for t in self.view.evaluation_order(&[id.to_string()], &|t| {
+            self.overrides.contains_key(t) || self.cache.contains_key(t) || self.bits.contains_key(t)
+        })? {
             if let Some(v) = self.overrides.get(&t) {
                 self.cache.insert(t, v.clone());
                 continue;
@@ -2281,12 +2311,105 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             {
                 return Err(MathError::new("run stopped"));
             }
-            if !self.cache.contains_key(&t) {
-                let v = self.node(&t).map_err(|e| e.or_at(&t))?;
-                self.cache.insert(t, v);
+            if !self.cache.contains_key(&t) && !self.bits.contains_key(&t) {
+                match self.packed(&t).map_err(|e| e.or_at(&t))? {
+                    Some(Fast::Bits(b)) => {
+                        self.bits.insert(t, b);
+                    }
+                    Some(Fast::Value(v)) => {
+                        self.cache.insert(t, v);
+                    }
+                    None => {
+                        let v = self.node(&t).map_err(|e| e.or_at(&t))?;
+                        self.cache.insert(t, v);
+                    }
+                }
             }
         }
-        Ok(self.cache[id].clone())
+        if let Some(v) = self.cache.get(id) {
+            return Ok(v.clone());
+        }
+        let v = unpacked(&self.bits[id]);
+        self.cache.insert(id.to_string(), v.clone());
+        Ok(v)
+    }
+
+    /// A logical operation on packed operands, or ∃ of a packed operand (docs/BooleanAlgebra.md): the same values as
+    /// `node`, `None` where the kernel does not apply (another operation, a scalar, operands of different shapes,
+    /// which `node` broadcasts) and `node` computes it.
+    fn packed(&mut self, id: &str) -> Result<Option<Fast<T>>, MathError> {
+        let Some(attrs) = self.view.transformation(id) else {
+            return Ok(None);
+        };
+        let ttype = attrs.get("transformationTypeEnumId").cloned().unwrap_or_default();
+        let ops: Vec<OperandRef> = self.view.operands(id).to_vec();
+        let wrap = |m: Text| {
+            MathError::coded("E013", text!("Transformation ${id} (${operation}): ${problem}", id, operation = ttype, problem = @m), id)
+        };
+        match ttype.as_str() {
+            "TtTensorLogicalAnd" | "TtTensorLogicalOr" | "TtTensorLogicalXor" => {
+                let (Some(l), Some(r)) = (Self::role(&ops, |r| r.contains("Left")).cloned(), Self::role(&ops, |r| r.contains("Right")).cloned()) else {
+                    return Ok(None);
+                };
+                let (Some(a), Some(b)) = (self.packed_operand(&l, &wrap)?, self.packed_operand(&r, &wrap)?) else {
+                    return Ok(None);
+                };
+                if a.shape() != b.shape() {
+                    return Ok(None);
+                }
+                let c = match ttype.as_str() {
+                    "TtTensorLogicalAnd" => a.and(&b),
+                    "TtTensorLogicalOr" => a.or(&b),
+                    _ => a.xor(&b),
+                };
+                Ok(Some(Fast::Bits(c.map_err(wrap)?)))
+            }
+            "TtTensorLogicalNot" => {
+                let Some(x) = Self::role(&ops, |r| r == "TotSingle").cloned() else {
+                    return Ok(None);
+                };
+                Ok(self.packed_operand(&x, &wrap)?.map(|a| Fast::Bits(a.not())))
+            }
+            "TtTensorAny" => {
+                // of all the elements only, and only of an operand already packed: packing numbers to look at them once
+                // gains nothing
+                let Some(x) = Self::role(&ops, |r| r == "TotSingle").cloned() else {
+                    return Ok(None);
+                };
+                let Operand::Transformation(of) = &x.operand else {
+                    return Ok(None);
+                };
+                if self.overrides.contains_key(of)
+                    || self.param(&ops, "ReductionDim")?.is_some()
+                    || self.param(&ops, "ReductionKeepdim")?.unwrap_or(0.0) != 0.0
+                {
+                    return Ok(None);
+                }
+                Ok(self.bits.get(of).map(|b| Fast::Value(Tens::scalar(boolean(b.any())))))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// An operand packed: as it is when a logical operation left it packed, else its numbers packed (true where not
+    /// zero, as `logic` reads them); `None` for a scalar, which `node` computes as fast.
+    fn packed_operand(&mut self, o: &OperandRef, wrap: &dyn Fn(Text) -> MathError) -> Result<Option<BoolArray>, MathError> {
+        if let Operand::Transformation(id) = &o.operand
+            && !self.overrides.contains_key(id)
+            && let Some(b) = self.bits.get(id)
+        {
+            return Ok(Some(b.clone()));
+        }
+        let v = self.operand(o)?;
+        if v.shape.is_empty() {
+            return Ok(None);
+        }
+        let mut elements = Vec::with_capacity(v.data.len());
+        for x in &v.data {
+            elements.push(point(x).map_err(wrap)? != 0.0);
+        }
+        let axes = v.shape.iter().map(|d| Universe::indices(*d)).collect();
+        BoolArray::from_elements(axes, elements).map(Some).map_err(wrap)
     }
 
     /// The value of one operand.
@@ -5715,6 +5838,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         }
         // the rule is computed apart: what it gives depends on these values
         let around = std::mem::take(&mut self.cache);
+        let around_bits = std::mem::take(&mut self.bits);
         let before: Vec<_> = values
             .into_iter()
             .map(|(r, v)| (r.clone(), self.overrides.insert(r, v)))
@@ -5727,6 +5851,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             };
         }
         self.cache = around;
+        self.bits = around_bits;
         value
     }
 
@@ -6232,7 +6357,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         // what depends on the variable is computed again at each point, the rest once; what the evaluation had of it,
         // with the value of the symbol outside the integral, comes back at the end
         let dependent = self.dependent_on(integrand, &variable)?;
-        let before: Vec<Option<Tens<T>>> = dependent.iter().map(|t| self.cache.remove(t)).collect();
+        let before: Vec<Option<Tens<T>>> = dependent.iter().map(|t| self.forget(t)).collect();
         let outside = self.overrides.remove(&variable);
         let mut sample = |piece: usize, u: f64| -> Result<Vec<T>, MathError> {
             let one = |m: Text| MathError::at(m, id);
@@ -6262,7 +6387,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 },
             );
             for t in dependent.iter() {
-                self.cache.remove(t);
+                self.forget(t);
             }
             let value = self.operand(integrand)?;
             if value.data.len() != 1 && value.shape != shape {
@@ -6294,7 +6419,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         for (t, v) in dependent.iter().zip(before) {
             match v {
                 Some(v) => self.cache.insert(t.clone(), v),
-                None => self.cache.remove(t),
+                None => self.forget(t),
             };
         }
         match outside {
@@ -6339,7 +6464,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             return Err(bad(text!("the lower limit ${low} is above the upper one ${high}", low = a, high = b)));
         }
         let dependent = self.dependent_on(term, &variable)?;
-        let before: Vec<Option<Tens<T>>> = dependent.iter().map(|t| self.cache.remove(t)).collect();
+        let before: Vec<Option<Tens<T>>> = dependent.iter().map(|t| self.forget(t)).collect();
         let outside = self.overrides.remove(&variable);
         let mut run = || -> Result<T, MathError> {
             // the value at x, as a number to make as large as possible
@@ -6349,7 +6474,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 }
                 self.overrides.insert(variable.clone(), Tens::scalar(T::constant(x)));
                 for t in dependent.iter() {
-                    self.cache.remove(t);
+                    self.forget(t);
                 }
                 let value = self.operand(term)?;
                 let [only] = &value.data[..] else {
@@ -6400,7 +6525,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         for (t, v) in dependent.iter().zip(before) {
             match v {
                 Some(v) => self.cache.insert(t.clone(), v),
-                None => self.cache.remove(t),
+                None => self.forget(t),
             };
         }
         match outside {
@@ -6436,7 +6561,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 })?;
         }
         let dependent = self.dependent_on(term, &variable)?;
-        let before: Vec<Option<Tens<T>>> = dependent.iter().map(|t| self.cache.remove(t)).collect();
+        let before: Vec<Option<Tens<T>>> = dependent.iter().map(|t| self.forget(t)).collect();
         let outside = self.overrides.remove(&variable);
         let sum = ttype == "TtRangeSum";
         let mut run = || -> Result<Option<Tens<T>>, MathError> {
@@ -6447,7 +6572,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 }
                 self.overrides.insert(variable.clone(), Tens::scalar(T::constant(k as f64)));
                 for t in dependent.iter() {
-                    self.cache.remove(t);
+                    self.forget(t);
                 }
                 let value = self.operand(term)?;
                 total = Some(match total {
@@ -6473,7 +6598,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         for (t, v) in dependent.iter().zip(before) {
             match v {
                 Some(v) => self.cache.insert(t.clone(), v),
-                None => self.cache.remove(t),
+                None => self.forget(t),
             };
         }
         match outside {
