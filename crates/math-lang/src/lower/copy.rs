@@ -506,6 +506,21 @@ impl Lowerer<'_> {
                 self.tensor_record(&result, Some(name), &shape, elem, None);
                 sym = Sym::new(Kind::Tensor, result.clone());
                 sym.elem = elem;
+                // a subset the component computes stays a subset of its carrier (Language.md 8.18, B2)
+                let subset = records
+                    .iter()
+                    .find(|(e, a)| e == "moqui.math.Transformation" && get(a, "symbol") == Some(original.as_str()))
+                    .and_then(|(_, t)| get(t, "resultTensorId"))
+                    .and_then(|r| of("moqui.math.Tensor", "tensorId", r))
+                    .is_some_and(|t| get(t, "purposeEnumId") == Some("TpSubset"));
+                if let (true, [carrier]) = (subset, domain.shape.as_slice()) {
+                    if let Some(i) = self.out.iter().rposition(|r| r.entity == "moqui.math.Tensor" && r.id == result) {
+                        self.set_attr(i, "purposeEnumId", "TpSubset".into());
+                    }
+                    self.dm().subsets.insert(name.clone(), carrier.clone());
+                    self.bools.insert(trans.clone());
+                    self.bools.insert(result.clone());
+                }
                 // the unit of the component's output, on its link
                 let uom = records
                     .iter()

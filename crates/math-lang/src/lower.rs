@@ -13,6 +13,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 mod fields;
+mod sets;
 mod stored;
 pub use stored::StoredDefinition;
 mod copy;
@@ -411,6 +412,8 @@ struct DefInfo {
     member_ids: HashMap<(String, String), String>,
     /// The changes of coordinates of the definition by name, `T_{a→b}` (Language.md 8.3, D9).
     frames: HashMap<String, Frame>,
+    /// The subsets computed by a formula, `R ≔ P ∩ Q`, and the carrier of each (Language.md 8.18, B2).
+    subsets: HashMap<String, String>,
 }
 
 /// A change of coordinates `T_{a→b}`: its systems, its form and the symbols an application uses (Language.md 8.3).
@@ -1448,6 +1451,19 @@ impl<'a> Lowerer<'a> {
                     param_id: id,
                     label: s.clone(),
                 }),
+                // a subset computed by the run is not an axis: its members are known at the run (B222)
+                _ if self.d().subsets.contains_key(s.as_str()) => {
+                    let carrier = self.d().subsets[s.as_str()].clone();
+                    self.error(
+                        codes::QUANTIFIER,
+                        text!(
+                            "${set} is a subset of ${carrier} computed by the run, not an axis: declare the data over ${carrier} and read them on ${set}, as `Σ_{x ∈ ${set}} w_x` (Language.md 8.18)",
+                            set = s.as_str(),
+                            carrier = carrier.as_str()
+                        ),
+                    );
+                    out.push(Dim::N(0));
+                }
                 _ => {
                     self.error(codes::UNDECLARED_SYMBOL, format!("undeclared dimension `{s}`"));
                     out.push(Dim::N(0));
@@ -2150,6 +2166,14 @@ impl<'a> Lowerer<'a> {
             ExprAst::SetLit { items, .. } | ExprAst::Tuple { items, .. } | ExprAst::OrderedLit { items, .. } => {
                 let tid = self.obj_id(name);
                 let members: Vec<String> = items.iter().map(print_expr).collect();
+                // a set lists each member once (Language.md 8.18, B210); a tuple `(1, 1)` may repeat its values
+                if !matches!(expr, ExprAst::Tuple { .. })
+                    && let Some(twice) = members.iter().enumerate().find(|(i, m)| members[..*i].contains(m)).map(|(_, m)| m.clone()) {
+                    self.error(
+                        codes::DUPLICATE_SYMBOL,
+                        text!("${member} is written twice in ${set}: a set lists each member once", member = twice, set = name),
+                    );
+                }
                 self.push(
                     "moqui.basic.EnumerationType",
                     &tid,
@@ -2197,6 +2221,20 @@ impl<'a> Lowerer<'a> {
                     ),
                 );
             }
+            // `let C = A ∩ B`, `let C = {x ∈ A | x mod 2 = 0}`: a set whose members the text fixes (Language.md 8.18, B2)
+            e if !matches!(e, ExprAst::Ident { .. }) && self.is_set_expr(e) => match self.fold(e) {
+                Some(members) => {
+                    let lit = ExprAst::SetLit { items: members.iter().map(|m| ExprAst::Number { value: *m, unit: None, span: self.span }).collect(), span: self.span };
+                    self.value_decl(name, &lit, purpose);
+                }
+                None => self.error(
+                    codes::QUANTIFIER,
+                    text!(
+                        "`let ${name} = …` declares a set whose members the text fixes; these depend on data or on the model: compute the subset with `${name} ≔ …` (Language.md 8.18)",
+                        name = name
+                    ),
+                ),
+            },
             ExprAst::MatrixLit { rows, .. } => {
                 if let Some(e) = rows.iter().flatten().find(|e| const_complex(e).is_none()) {
                     self.error(
@@ -2414,6 +2452,47 @@ impl<'a> Lowerer<'a> {
     // ----------------------------------------------------------------- ≔
 
     fn define(&mut self, lhs: &DefineLhs, expr: &ExprAst, label: Option<&str>, purpose: &str) {
+        // `R ≔ P ∩ Q`, `S ≔ {x ∈ A | v_x > 0}`: a subset computed by the run, its characteristic function over the
+        // carrier, marked as a subset (Language.md 8.18, B2)
+        if let DefineLhs::Single(name) = lhs
+            && self.is_set_expr(expr)
+        {
+            let name = self.subst(name);
+            let Some(k) = self.carrier(expr) else {
+                self.error(codes::QUANTIFIER, text!("the parts of ${set} are over two carriers (Language.md 8.18)", set = print_expr(expr)));
+                return;
+            };
+            let array = match self.chi(expr, &k).and_then(|c| self.as_array(c, &k)) {
+                Ok(a) => a,
+                Err(t) => {
+                    self.error(codes::QUANTIFIER, t);
+                    return;
+                }
+            };
+            self.define_value(&DefineLhs::Single(name.clone()), &array, label, purpose);
+            let id = self.obj_id(&name);
+            for i in 0..self.out.len() {
+                let r = &self.out[i];
+                let tensor = r.entity == "moqui.math.Tensor";
+                if (tensor || r.entity == "moqui.math.Vector") && r.id == id {
+                    self.set_attr(i, "purposeEnumId", "TpSubset".into());
+                    if tensor {
+                        self.set_attr(i, "dataTypeEnumId", "DtBool".into());
+                    }
+                }
+            }
+            if let Some(mut sym) = self.d().syms.get(name.as_str()).cloned() {
+                sym.elem = Elem::Bool;
+                self.add_sym(&name, sym);
+            }
+            self.dm().subsets.insert(name, k);
+            return;
+        }
+        self.define_value(lhs, expr, label, purpose);
+    }
+
+    /// `≔` of a value: a scalar, an array, a function (Language.md 5).
+    fn define_value(&mut self, lhs: &DefineLhs, expr: &ExprAst, label: Option<&str>, purpose: &str) {
         let applied = self.apply_frames(expr);
         let applied = self.apply_quantifiers(&applied);
         let expr = &applied;
@@ -3379,6 +3458,85 @@ impl<'a> Lowerer<'a> {
     }
 
     fn rewrite_quantifiers(&mut self, e: &mut ExprAst, bound: &mut Vec<String>) {
+        // `3 ∈ E` of a number written in the text and a set expression or a computed subset: `∃ x ∈ E: x = 3`, which
+        // is over the members by value or at the run (Language.md 8.18, B2)
+        if let ExprAst::Binary { op: op @ (BinOp::In | BinOp::NotIn), left, right, span } = &*e
+            && matches!(left.as_ref(), ExprAst::Number { .. })
+            && self.is_set_expr(right)
+            && !matches!(right.as_ref(), ExprAst::Ident { name, .. } if matches!(self.d().syms.get(name).map(|s| &s.kind), Some(Kind::Set { .. })))
+        {
+            let taken = |c: &str| self.d().syms.contains_key(c) || self.d().subsets.contains_key(c) || bound.iter().any(|b| b == c);
+            let var = ["ξ", "ζ", "η", "ϑ", "ϰ", "ϖ"].into_iter().find(|c| !taken(c)).unwrap_or("ξ").to_string();
+            let at = *span;
+            let exists = ExprAst::BigOp {
+                op: BigOpKind::Exists,
+                var: var.clone(),
+                tuple: Vec::new(),
+                summed: Vec::new(),
+                set: right.clone(),
+                body: Box::new(ExprAst::Binary { op: BinOp::Eq, left: Box::new(ExprAst::Ident { name: var, span: at }), right: left.clone(), span: at }),
+                span: at,
+            };
+            *e = if *op == BinOp::In { exists } else { ExprAst::Unary { op: UnOp::Not, expr: Box::new(exists), span: at } };
+        }
+        // `|S|`, `S ⊆ T`, `S ⊂ T`, `S = T`, `S ≠ T` between sets (Language.md 8.18, B2)
+        let relation = match &*e {
+            ExprAst::Abs { expr, .. } if self.is_set_expr(expr) => Some(self.cardinality(&expr.clone())),
+            ExprAst::Call { callee, data_args, role_args, .. }
+                if (callee == crate::forms::SUBSET_EQ || callee == crate::forms::PROPER_SUBSET) && data_args.len() == 2 && role_args.is_empty() =>
+            {
+                let (a, b, c) = (callee.clone(), data_args[0].value.clone(), data_args[1].value.clone());
+                if self.is_set_expr(&b) && self.is_set_expr(&c) {
+                    Some(self.set_relation(&a, &b, &c))
+                } else {
+                    Some(Err(text!("`${relation}` is a relation between sets: ${s} and ${t} are not both sets of the definition", relation = a, s = print_expr(&b), t = print_expr(&c))))
+                }
+            }
+            ExprAst::Binary { op: op @ (BinOp::Eq | BinOp::Ne), left, right, .. } if self.is_set_expr(left) && self.is_set_expr(right) => {
+                let (r, l, rt) = (if *op == BinOp::Eq { "=" } else { "≠" }, (**left).clone(), (**right).clone());
+                Some(self.set_relation(r, &l, &rt))
+            }
+            _ => None,
+        };
+        if let Some(result) = relation {
+            *e = match result {
+                Ok(x) => x,
+                Err(t) => {
+                    self.error(codes::QUANTIFIER, t);
+                    ExprAst::Number { value: 0.0, unit: None, span: e.span() }
+                }
+            };
+            for c in crate::derivative::children(e) {
+                self.rewrite_quantifiers(c, bound);
+            }
+            return;
+        }
+        // a quantifier or a sum over a set expression: over its members when the text fixes them, else on the positions
+        // of its members computed by the run
+        if let ExprAst::BigOp { op, var, tuple, set, body, span, .. } = &mut *e
+            && tuple.is_empty()
+            && !matches!(set.as_ref(), ExprAst::Ident { name, .. } if matches!(self.d().syms.get(name).map(|s| &s.kind), Some(Kind::Set { .. })))
+            && self.is_set_expr(set)
+        {
+            self.span = *span;
+            if let Some(members) = self.fold(set) {
+                let name = self.fixed_set(&members);
+                **set = ExprAst::Ident { name, span: *span };
+            } else {
+                let (op, var, set, body, span) = (*op, var.clone(), (**set).clone(), (**body).clone(), *span);
+                *e = match self.quantify_computed(op, &var, &set, &body) {
+                    Ok(x) => x,
+                    Err(t) => {
+                        self.error(codes::QUANTIFIER, t);
+                        ExprAst::Number { value: 0.0, unit: None, span }
+                    }
+                };
+                for c in crate::derivative::children(e) {
+                    self.rewrite_quantifiers(c, bound);
+                }
+                return;
+            }
+        }
         let ExprAst::BigOp { op, var, tuple, set, body, span, .. } = e else {
             for c in crate::derivative::children(e) {
                 self.rewrite_quantifiers(c, bound);
@@ -3418,7 +3576,15 @@ impl<'a> Lowerer<'a> {
                 return;
             }
         };
-        if !tuple.is_empty() || var.chars().count() != 1 || !var.chars().all(|c| c.is_ascii_alphabetic()) {
+        if op == BigOpKind::ExistsOne && !tuple.is_empty() {
+            self.error(
+                codes::QUANTIFIER,
+                text!("`∃!` of several variables is one tuple of them, which comes with the products of sets (Language.md 8.18, B3); nested, `∃! x ∈ A: ∃! y ∈ A: P` is computed"),
+            );
+            *e = ExprAst::Number { value: 0.0, unit: None, span };
+            return;
+        }
+        if !tuple.is_empty() || var.chars().count() != 1 || !var.chars().all(char::is_alphabetic) {
             self.error(
                 codes::QUANTIFIER,
                 text!("`${var}`: the variable of a quantifier is one letter, as in `∀ x ∈ ${set}: P(x)`", var = var, set = set_name),
@@ -3434,19 +3600,29 @@ impl<'a> Lowerer<'a> {
             *e = ExprAst::Number { value: 0.0, unit: None, span };
             return;
         }
-        if op == BigOpKind::ExistsOne && matches!(body.as_ref(), ExprAst::BigOp { op: BigOpKind::ExistsOne, .. }) {
-            self.error(
-                codes::QUANTIFIER,
-                text!("`∃!` of several variables is one tuple of them, which comes with the products of sets (Language.md 8.18, B3)"),
-            );
-            *e = ExprAst::Number { value: 0.0, unit: None, span };
-            return;
-        }
         let mut inner = (**body).clone();
         self.bind_member(&mut inner, &var, &set_name);
         bound.push(var.clone());
         self.rewrite_quantifiers(&mut inner, bound);
         bound.pop();
+        // a body without x (B2.0.4): `∃ x ∈ S: P` is `|S| > 0 ∧ P`, `∀` is `|S| = 0 ∨ P`, `∃!` is `|S| = 1 ∧ P`, written
+        // as P ∧ x ∈ S, which the counts of the arrays give; over ∅ the body is not even read
+        if !self.axes_of(&inner).contains(&var)
+            && let Some(members) = self.member_values(&set_name)
+        {
+            let mut test = ExprAst::Binary {
+                op: BinOp::In,
+                left: Box::new(ExprAst::Ident { name: var.clone(), span }),
+                right: Box::new(ExprAst::Ident { name: set_name.clone(), span }),
+                span,
+            };
+            self.bind_member(&mut test, &var, &set_name);
+            inner = if members.is_empty() {
+                test
+            } else {
+                ExprAst::Binary { op: BinOp::And, left: Box::new(inner), right: Box::new(test), span }
+            };
+        }
         let ident = |name: &str| ExprAst::Ident { name: name.to_string(), span };
         let exists = |body: ExprAst| ExprAst::BigOp {
             op: BigOpKind::Exists,
@@ -3509,39 +3685,90 @@ impl<'a> Lowerer<'a> {
             ExprAst::Binary { op: op @ (BinOp::In | BinOp::NotIn), left, right, span }
                 if matches!(left.as_ref(), ExprAst::Ident { name, .. } if name == var) =>
             {
-                let (negated, span) = (*op == BinOp::NotIn, *span);
-                let other = match right.as_ref() {
-                    ExprAst::Ident { name, .. } => Some(name.clone()),
-                    _ => None,
-                };
-                let chi = other.and_then(|b| {
-                    let (of, on) = (self.member_values(&b)?, self.member_values(set)?);
-                    Some((b, on.iter().map(|x| if of.contains(x) { 1.0 } else { 0.0 }).collect::<Vec<f64>>()))
-                });
-                let Some((b, values)) = chi else {
-                    self.span = span;
-                    self.error(
+                let (negated, span, right) = (*op == BinOp::NotIn, *span, (**right).clone());
+                let refuse = |me: &mut Self| {
+                    me.span = span;
+                    me.error(
                         codes::QUANTIFIER,
                         text!(
-                            "`${var} ∈ …`: membership of a member of ${set} is computed against a set whose members are numbers fixed in the text, as those of ${set}; the members of two other sets are never matched by their names (Language.md 8.18)",
+                            "`${var} ∈ …`: membership of a member of ${set} is computed against a set whose members are numbers fixed in the text, as those of ${set}, or a subset of ${set}; the members of two other sets are never matched by their names (Language.md 8.18)",
                             var = var,
                             set = set
                         ),
                     );
-                    return;
                 };
-                let name = format!("χ{b}{set}");
-                if !self.d().syms.contains_key(&name) {
-                    let dim = self.set_dim(set).expect("a set");
-                    self.array_decl(&name, vec![dim], Elem::Real, Some(vec![values]), None, None, false);
+                if !self.is_set_expr(&right) {
+                    refuse(self);
+                    return;
                 }
-                let test = ExprAst::Binary {
-                    op: if negated { BinOp::Eq } else { BinOp::Ne },
-                    left: Box::new(ExprAst::Ident { name: format!("{name}_{var}"), span }),
-                    right: Box::new(ExprAst::Number { value: 0.0, unit: None, span }),
+                // a set the text fixes: its characteristic function by value, a constant of the translation
+                if let (Some(of), Some(on)) = (self.fold(&right), self.member_values(set)) {
+                    let label = match &right {
+                        ExprAst::Ident { name, .. } => name.clone(),
+                        _ => self.fixed_set(&of),
+                    };
+                    let name = format!("χ⟨{label},{set}⟩");
+                    if !self.d().syms.contains_key(&name) {
+                        let dim = self.set_dim(set).expect("a set");
+                        let values = on.iter().map(|x| if of.contains(x) { 1.0 } else { 0.0 }).collect();
+                        self.array_decl(&name, vec![dim], Elem::Real, Some(vec![values]), None, None, false);
+                    }
+                    *e = ExprAst::Binary {
+                        op: if negated { BinOp::Eq } else { BinOp::Ne },
+                        left: Box::new(ExprAst::Ident { name: format!("{name}_{var}"), span }),
+                        right: Box::new(ExprAst::Number { value: 0.0, unit: None, span }),
+                        span,
+                    };
+                    return;
+                }
+                // a subset computed by the run, or made of one: x ∈ B ∪ C is x ∈ B ∨ x ∈ C, x ∈ {y ∈ D | P(y)} is
+                // x ∈ D ∧ P(x)
+                let member = |of: ExprAst| ExprAst::Binary {
+                    op: BinOp::In,
+                    left: Box::new(ExprAst::Ident { name: var.to_string(), span }),
+                    right: Box::new(of),
                     span,
                 };
-                *e = test;
+                let mut expanded = match &right {
+                    ExprAst::Ident { name, .. } if name == set => {
+                        // the whole quantified set: a constant true
+                        ExprAst::Binary {
+                            op: BinOp::Eq,
+                            left: Box::new(ExprAst::Number { value: 0.0, unit: None, span }),
+                            right: Box::new(ExprAst::Number { value: 0.0, unit: None, span }),
+                            span,
+                        }
+                    }
+                    ExprAst::Ident { name, .. } if self.d().subsets.get(name).is_some_and(|k| k == set) => {
+                        ExprAst::Ident { name: format!("{name}_{var}"), span }
+                    }
+                    ExprAst::Binary { op: o @ (BinOp::Union | BinOp::Inter | BinOp::SetDiff), left: l, right: r, .. } => {
+                        let (l, r) = (member((**l).clone()), member((**r).clone()));
+                        match o {
+                            BinOp::Union => ExprAst::Binary { op: BinOp::Or, left: Box::new(l), right: Box::new(r), span },
+                            BinOp::Inter => ExprAst::Binary { op: BinOp::And, left: Box::new(l), right: Box::new(r), span },
+                            _ => ExprAst::Binary {
+                                op: BinOp::And,
+                                left: Box::new(l),
+                                right: Box::new(ExprAst::Unary { op: UnOp::Not, expr: Box::new(r), span }),
+                                span,
+                            },
+                        }
+                    }
+                    other => match sets_comprehension(other) {
+                        Some((y, domain, condition)) => {
+                            let mut c = condition.clone();
+                            rename_member(&mut c, y, var);
+                            ExprAst::Binary { op: BinOp::And, left: Box::new(member(domain.clone())), right: Box::new(c), span }
+                        }
+                        None => {
+                            refuse(self);
+                            return;
+                        }
+                    },
+                };
+                self.bind_member(&mut expanded, var, set);
+                *e = if negated { ExprAst::Unary { op: UnOp::Not, expr: Box::new(expanded), span } } else { expanded };
             }
             // an inner quantifier of the same letter is told by `rewrite_quantifiers`
             ExprAst::BigOp { var: inner, .. } if inner == var => {}
@@ -3563,7 +3790,7 @@ impl<'a> Lowerer<'a> {
 
     /// `ι_S`, the members of `set` as numbers (the inclusion of S in ℝ): a vector over S, declared once.
     fn inclusion(&mut self, set: &str) -> String {
-        let name = format!("ι{set}");
+        let name = format!("ι⟨{set}⟩");
         if !self.d().syms.contains_key(&name)
             && let (Some(values), Some(dim)) = (self.member_values(set), self.set_dim(set))
         {
@@ -7143,7 +7370,7 @@ impl<'a> Lowerer<'a> {
             if let Some(s) = self.d().syms.get(base)
                 && !suffix.is_empty()
                 && s.shape.iter().map(Dim::arity).sum::<usize>() == suffix.chars().count()
-                && suffix.chars().all(|c| c.is_ascii_alphabetic())
+                && suffix.chars().all(char::is_alphabetic)
             {
                 let mut letters = suffix.chars().map(|c| c.to_string());
                 let axes = s.shape.iter().map(|d| letters.by_ref().take(d.arity()).collect()).collect();
@@ -12002,6 +12229,39 @@ fn flatten_cross<'e>(e: &'e ExprAst, out: &mut Vec<&'e ExprAst>) {
     }
 }
 
+/// The variable, the domain and the condition of `{x ∈ D | P}` (or `{x ∈ D : P}`, Language.md 8.18).
+fn sets_comprehension(e: &ExprAst) -> Option<(&str, &ExprAst, &ExprAst)> {
+    match e {
+        ExprAst::Call { callee, data_args, role_args, .. }
+            if (callee == crate::forms::COMPREHENSION || callee == crate::forms::PART) && data_args.len() == 3 && role_args.is_empty() =>
+        {
+            match &data_args[0].value {
+                ExprAst::Ident { name, .. } => Some((name.as_str(), &data_args[1].value, &data_args[2].value)),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// `y` renamed `x` in a condition: alone, and as the index of `v_y`; an inner binder of `y` keeps its own.
+fn rename_member(e: &mut ExprAst, y: &str, x: &str) {
+    match e {
+        ExprAst::Ident { name, .. } if name == y => *name = x.to_string(),
+        ExprAst::Ident { name, .. } => {
+            if let Some(base) = name.strip_suffix(&format!("_{y}")) {
+                *name = format!("{base}_{x}");
+            }
+        }
+        ExprAst::BigOp { var, .. } if var == y => {}
+        _ => {
+            for c in crate::derivative::children(e) {
+                rename_member(c, y, x);
+            }
+        }
+    }
+}
+
 fn flatten_union(e: &ExprAst, out: &mut Vec<String>) {
     match e {
         ExprAst::Binary {
@@ -12372,6 +12632,8 @@ pub fn print_expr(e: &ExprAst) -> String {
                 (crate::forms::NORMAL, []) => return "n".into(),
                 (crate::forms::DOUBLE_DOT, [a, b]) => return format!("{a} : {b}"),
                 (crate::forms::PART, [x, region, c]) => return format!("{{{x} ∈ {region} : {c}}}"),
+                (crate::forms::COMPREHENSION, [x, set, c]) => return format!("{{{x} ∈ {set} | {c}}}"),
+                (crate::forms::SUBSET_EQ | crate::forms::PROPER_SUBSET, [a, b]) => return format!("{a} {callee} {b}"),
                 ("integral", [e, x, a, b]) => {
                     let limit = |s: &str| match s.chars().count() {
                         1 => s.to_string(),

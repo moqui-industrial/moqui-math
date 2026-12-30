@@ -91,8 +91,8 @@ fn a_quantifier_outside_a_finite_set_of_numbers_is_refused_with_its_reason() {
         ("  p ≔ ∀ x ∈ ℝ: x * x ≥ 0", "M048", "not a finite set"),
         ("  p ≔ ∀ x ∈ w: x > 0", "M048", "not a finite set"),
         ("  p ≔ ∀ xy ∈ A: xy > 0", "M048", "one letter"),
-        ("  p ≔ ∃! x ∈ A: ∃! y ∈ A: x < y", "M048", "several variables"),
-        ("  p ≔ ∃ x ∈ A: w > 0", "M048", "does not depend"),
+        ("  p ≔ ∃! x, y ∈ A: x < y", "M048", "several variables"),
+        ("  p ≔ ∃ x ∈ F: w > 0", "M048", "does not depend"),
         ("  p ≔ ∀ x ∈ F: x > 0", "M048", "numbers fixed in the text"),
         ("  p ≔ ∃ x ∈ A: x ∈ N", "M048", "never matched by their names"),
         ("  p ≔ ∀ x ∈ A: ∃ x ∈ A: x = x", "M018", "bound twice"),
@@ -110,6 +110,103 @@ fn renaming_a_bound_variable_gives_the_same_records() {
     let y = records(&laws("  p ≔ ∀ y ∈ A: ∃ z ∈ B: y + z > 5\n  q ≔ Σ_{t ∈ A} 𝟙(t ∈ B)"));
     let plain = |rs: Vec<(String, Vec<(String, String)>)>| -> Vec<(String, Vec<(String, String)>)> {
         // the description of a Transformation repeats the text as written; the rest must be equal
+        rs.into_iter().map(|(e, a)| (e, a.into_iter().filter(|(k, _)| k != "description").collect())).collect()
+    };
+    assert_eq!(plain(x), plain(y));
+}
+
+/// The members of the set type `ty`, in order, as written.
+fn member_codes(rs: &[(String, Vec<(String, String)>)], ty: &str) -> Vec<String> {
+    let mut m: Vec<(i64, String)> = rs
+        .iter()
+        .filter(|(e, a)| e == "moqui.basic.Enumeration" && get(a, "enumTypeId") == Some(ty))
+        .map(|(_, a)| (get(a, "sequenceNum").and_then(|n| n.parse().ok()).unwrap_or(0), get(a, "enumCode").unwrap_or("").to_string()))
+        .collect();
+    m.sort();
+    m.into_iter().map(|(_, c)| c).collect()
+}
+
+/// B2: `let` of a set the text fixes is its members by value, in the order of the first operand, as if written.
+#[test]
+fn a_let_of_sets_the_text_fixes_is_their_members_by_value() {
+    let rs = records(&laws(
+        "  let C = A ∩ B\n  let D = A ∪ B\n  let G = A ∖ B\n  let H = {x ∈ A | x mod 2 = 0}\n  let K = B ∪ A\n  let Z = A ∩ ∅\n  let Y = {x ∈ A | x ∈ B ∧ x > 3}",
+    ));
+    for (set, want) in [
+        ("Laws_C", vec!["3", "4"]),
+        ("Laws_D", vec!["1", "2", "3", "4", "5"]),
+        ("Laws_G", vec!["1", "2"]),
+        ("Laws_H", vec!["2", "4"]),
+        ("Laws_K", vec!["3", "4", "5", "1", "2"]),
+        ("Laws_Z", vec![]),
+        ("Laws_Y", vec!["4"]),
+    ] {
+        assert_eq!(member_codes(&rs, set), want, "{set}");
+    }
+    // the empty one is declared, with a group of no member (B0.1)
+    assert_eq!(groups(&rs, "Laws_Z").iter().filter(|(_, n)| *n == 0).count(), groups(&rs, "Laws_Z").len());
+    assert!(!groups(&rs, "Laws_Z").is_empty());
+}
+
+/// B2: a subset computed by a formula is the characteristic function over its carrier, a `Tensor` of purpose
+/// `TpSubset`, and the run makes no `Enumeration` for it (B240, B245).
+#[test]
+fn a_computed_subset_is_marked_and_makes_no_enumeration() {
+    let plain = records(&laws("  b ≔ v > 0"));
+    let rs = records(&laws("  S ≔ {x ∈ A | v_x > 0}\n  R ≔ S ∩ {x ∈ A | x > 2}\n  n ≔ |R|"));
+    let purpose = |rs: &[(String, Vec<(String, String)>)], sym: &str| -> Option<String> {
+        rs.iter().find(|(e, a)| e == "moqui.math.Tensor" && get(a, "symbol") == Some(sym)).and_then(|(_, a)| get(a, "purposeEnumId").map(str::to_string))
+    };
+    assert_eq!(purpose(&rs, "S").as_deref(), Some("TpSubset"));
+    assert_eq!(purpose(&rs, "R").as_deref(), Some("TpSubset"));
+    assert_eq!(purpose(&plain, "b"), None, "a vector of booleans is not a subset");
+    let enums = |rs: &[(String, Vec<(String, String)>)]| rs.iter().filter(|(e, _)| e == "moqui.basic.Enumeration" || e == "moqui.basic.EnumerationType").count();
+    assert_eq!(enums(&rs), enums(&plain), "no Enumeration for a computed subset");
+}
+
+/// B2.0.2 and B210: a whole number without an exact binary64 value is refused where it is written (M001, Language.md
+/// 2.3), so no two members are ever read as one; 2⁵³ − 1 and 2⁵³ are exact. A member written twice is refused.
+#[test]
+fn members_that_are_not_exact_or_written_twice_are_refused() {
+    let rs = records(&laws("  let X = {9007199254740991, 9007199254740992}"));
+    assert_eq!(member_codes(&rs, "Laws_X"), vec!["9007199254740991", "9007199254740992"]);
+    for (law, code, says) in [
+        ("  let X = {9007199254740993, 9007199254740992}", "M001", "no exact binary64 value"),
+        ("  let X = {1, 2, 1}", "M014", "written twice"),
+        ("  let X = {a, b, a}", "M014", "written twice"),
+    ] {
+        let got = refused(law);
+        assert!(got.iter().any(|(c, m)| *c == code && m.contains(says)), "{law}: expected {code} '{says}', got {got:?}");
+    }
+}
+
+/// B2: what a set expression is not computed over is said, with its code.
+#[test]
+fn a_set_expression_outside_one_carrier_is_refused_with_its_reason() {
+    for (law, code, says) in [
+        ("  let S = {x ∈ A | v_x > 0}", "M048", "with `S ≔ …`"),
+        ("  S ≔ N ∩ A", "M048", "two carriers"),
+        ("  S ≔ F ∪ A", "M048", "two carriers"),
+        // B241: two sets the run gives, whatever their sizes, are two carriers
+        ("  let M be a set\n  S ≔ N ∩ M", "M048", "two carriers"),
+        ("  n ≔ |F|", "M048", "comes with the model"),
+        ("  S ≔ {x ∈ A | v_x > 0}\n  p ≔ ∀ x ∈ S: ∃ y ∈ A: v_x > v_y", "M048", "products of sets"),
+        ("  p ≔ Π_{x ∈ {y ∈ A | v_y > 0}} v_x", "M048", "B5"),
+        ("  p ≔ v ⊆ A", "M048", "relation between sets"),
+        // B222: a computed subset is not an axis of data
+        ("  S ≔ {x ∈ A | v_x > 0}\n  let w ∈ ℝ^S", "M048", "not an axis"),
+    ] {
+        let got = refused(law);
+        assert!(got.iter().any(|(c, m)| *c == code && m.contains(says)), "{law}: expected {code} '{says}', got {got:?}");
+    }
+}
+
+/// B0.4 for B2: the bound letter of a comprehension changes no record, and the same members are one set.
+#[test]
+fn renaming_the_letter_of_a_comprehension_gives_the_same_records() {
+    let x = records(&laws("  S ≔ {x ∈ A | v_x > 0}\n  p ≔ ∀ x ∈ {y ∈ A | y > 2}: x ∈ B\n  q ≔ Σ_{x ∈ S} v_x"));
+    let y = records(&laws("  S ≔ {t ∈ A | v_t > 0}\n  p ≔ ∀ z ∈ {u ∈ A | u > 2}: z ∈ B\n  q ≔ Σ_{k ∈ S} v_k"));
+    let plain = |rs: Vec<(String, Vec<(String, String)>)>| -> Vec<(String, Vec<(String, String)>)> {
         rs.into_iter().map(|(e, a)| (e, a.into_iter().filter(|(k, _)| k != "description").collect())).collect()
     };
     assert_eq!(plain(x), plain(y));

@@ -2204,7 +2204,13 @@ impl<'a> Parser<'a> {
         }
         self.expect(&TokenKind::Colon, "expected `:` before the body of the quantifier, as in `∀ x ∈ A: P`");
         let mut body = self.parse_expr(0);
-        // `∃! x, y` is one pair, not one x with some y: each variable keeps ∃!, and the lowering says what it takes
+        // `∃! x, y ∈ A` is one pair, not one x with one y: the variables are kept together as a tuple, which the
+        // lowering refuses until the products of sets (B3); `∃! x ∈ A: ∃! y ∈ A: P`, written nested, is nested
+        if op == BigOpKind::ExistsOne && bound.len() > 1 {
+            let tuple: Vec<String> = bound.iter().map(|(v, _)| v.clone()).collect();
+            let (var, set) = bound.swap_remove(0);
+            return ExprAst::BigOp { op, var, tuple, summed: Vec::new(), set: Box::new(set), body: Box::new(body), span: sp };
+        }
         for (var, set) in bound.into_iter().rev() {
             body = ExprAst::BigOp { op, var, tuple: Vec::new(), summed: Vec::new(), set: Box::new(set), body: Box::new(body), span: sp };
         }
@@ -2214,6 +2220,30 @@ impl<'a> Parser<'a> {
     fn parse_set_lit(&mut self) -> ExprAst {
         let sp = self.advance().span; // {
         let mut items = Vec::new();
+        // `{x ∈ A | P(x)}` and `{x ∈ A : P(x)}`: a set by comprehension (Language.md 8.18, B2); the domain is read
+        // with the bars closed, so that `|` ends it
+        if let TokenKind::Ident(x) = self.peek().kind.clone()
+            && self.peek_n(1).is_some_and(|t| matches!(t.kind, TokenKind::Elem | TokenKind::In))
+        {
+            let at = self.advance().span;
+            self.advance();
+            self.bars += 1;
+            let domain = self.parse_expr(0);
+            self.bars -= 1;
+            let var = ExprAst::Ident { name: x, span: at };
+            if self.eat(&TokenKind::Pipe) {
+                let condition = self.parse_expr(0);
+                self.expect(&TokenKind::RBrace, "expected `}` after the condition of the set");
+                return call_of(crate::forms::COMPREHENSION, vec![var, domain, condition], sp);
+            }
+            if self.eat(&TokenKind::Colon) {
+                let condition = self.parse_expr(0);
+                self.expect(&TokenKind::RBrace, "expected `}` after the condition of the set");
+                return call_of(crate::forms::PART, vec![var, domain, condition], sp);
+            }
+            items.push(ExprAst::Binary { op: BinOp::In, left: Box::new(var), right: Box::new(domain), span: at });
+            self.eat(&TokenKind::Comma);
+        }
         while !matches!(self.peek().kind, TokenKind::RBrace | TokenKind::Eof) {
             items.push(self.parse_expr(0));
             if !self.eat(&TokenKind::Comma) {
@@ -2384,6 +2414,15 @@ impl<'a> Parser<'a> {
                 _ => {}
             }
 
+            // `S ⊆ T`, `S ⊂ T` between sets (Language.md 8.18, B2), relations as `=`
+            if (self.at(&TokenKind::Subset) || self.at(&TokenKind::ProperSubset) || self.at_word(0, "subset")) && 7 >= min_bp {
+                let proper = self.at(&TokenKind::ProperSubset);
+                let sp = self.advance().span;
+                let right = self.parse_expr(8);
+                let callee = if proper { crate::forms::PROPER_SUBSET } else { crate::forms::SUBSET_EQ };
+                lhs = call_of(callee, vec![lhs, right], sp);
+                continue;
+            }
             // `a mod n`, the remainder with the sign of n
             if matches!(&self.peek().kind, TokenKind::Ident(w) if w == "mod") && 11 >= min_bp {
                 let sp = self.advance().span;

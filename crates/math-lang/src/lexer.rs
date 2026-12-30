@@ -61,7 +61,8 @@ pub enum TokenKind {
     Ne,         // ≠ / !=
     Elem,       // ∈ / in
     NotElem,    // ∉ / notin
-    Subset,     // ⊆ (`subset` is read in `let` only)
+    Subset,     // ⊆ (`subset` in ASCII)
+    ProperSubset, // ⊂ (Language.md 8.18, B2)
     Forall,     // ∀ / forall
     Exists,     // ∃ / exists (∃! is ∃ then `!`, Language.md 8.18)
     Sum,        // Σ / sum
@@ -428,6 +429,11 @@ impl<'a> Lexer<'a> {
                     let sp = self.span();
                     self.advance();
                     self.emit(TokenKind::Subset, sp);
+                }
+                '⊂' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::ProperSubset, sp);
                 }
                 '∀' => {
                     let sp = self.span();

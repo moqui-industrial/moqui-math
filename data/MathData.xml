@@ -1739,6 +1739,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- Tensor Purpose: a set of tuples (Language.md 8.10) -->
     <moqui.basic.Enumeration enumId="TpTupleSet" enumTypeId="TensorPurpose" description="Set of Tuples of Members"/>
+    <moqui.basic.Enumeration enumId="TpSubset" enumTypeId="TensorPurpose" description="Subset: the characteristic function of a subset of the set of its axis, computed by the run"/>
 
     <!-- Tensor Axis Purpose: indexed set axis (T1.2) -->
     <moqui.basic.Enumeration enumId="TapIndexSet" enumTypeId="TensorAxisPurpose" description="Index Set / Domain Axis"/>

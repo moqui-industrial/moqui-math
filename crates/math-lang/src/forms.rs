@@ -14,6 +14,11 @@ use std::collections::{HashMap, HashSet};
 pub(crate) const OVER: &str = "TtDomainIntegral";
 /// `{(x, y) ∈ ∂Ω : c}`: the call `boundary_part((x, y), ∂Ω, c)`.
 pub(crate) const PART: &str = "boundary_part";
+/// `{x ∈ A | P(x)}`, a set by comprehension (Language.md 8.18, B2): the variable, its domain and the condition.
+pub(crate) const COMPREHENSION: &str = "{∣}";
+/// `S ⊆ T` and `S ⊂ T` between sets (Language.md 8.18, B2).
+pub(crate) const SUBSET_EQ: &str = "⊆";
+pub(crate) const PROPER_SUBSET: &str = "⊂";
 /// `A : B`.
 pub(crate) const DOUBLE_DOT: &str = "double_dot";
 /// `u` at a point: of the integral, or the one of its further arguments.

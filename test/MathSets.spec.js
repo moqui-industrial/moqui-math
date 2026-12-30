@@ -62,7 +62,7 @@ feature("the laws of finite sets are stored and give the values of the paper whe
             .condition("relatedEnumTypeId", "SetLaws_E").useCache(false).list()
         // the definition's group (declared, no member) and the model's own group of E, empty too
         const members = Array.from({ length: group.size() }, (_, i) => count("moqui.basic.EnumGroupMember", "enumGroupEnumId", group.get(i).enumId))
-        const axis = one("moqui.math.TensorAxis", "tensorId", "SetLaws_iota_E")
+        const axis = one("moqui.math.TensorAxis", "tensorId", "SetLaws_iotau27e8Eu27e9")
         const law = one("moqui.math.Transformation", "transformationId", "SetLaws_emptySome")
         return { got, groups: group.size(), members, size: axis ? axis.axisSize : null, law }
     },
@@ -114,5 +114,60 @@ feature("a model whose set is ∅ in its where runs from its id with the values 
     },
     then({ values }) {
         values.join(",") == "0,1,0"
+    }
+})
+
+// B2: sets made of sets. P, Q, R fixed by the text; S and T computed by the run from v (Language.md 8.18)
+const SUBSETS = [
+    "definition Subsets : LinearAlgebra",
+    "  let A = {1, 2, 3, 4, 5, 6}",
+    "  let J be a set",
+    "  let v ∈ ℝ^J",
+    "  P ≔ {x ∈ A | x mod 2 = 0}",
+    "  Q ≔ {x ∈ A | x > 3}",
+    "  R ≔ P ∩ Q",
+    "  n ≔ |R|",
+    "  S ≔ {j ∈ J | v_j > 0}",
+    "  T ≔ {j ∈ S | v_j < 3}",
+    "  y ≔ Σ_{j ∈ S} 1 / v_j",
+    "  m ≔ |T|",
+    "  inside ≔ T ⊆ S",
+    "model subsets ≔ Subsets solved by Direct",
+    ""
+].join("\n")
+
+feature("subsets are stored as characteristic functions and run again from the model id with other members", {
+    when() {
+        login("john.doe")
+        const groupsBefore = ec.entity.find("moqui.basic.Enumeration").condition("enumTypeId", "EnumGroup").useCache(false).count()
+        load(SUBSETS)
+        const groupsLoaded = ec.entity.find("moqui.basic.Enumeration").condition("enumTypeId", "EnumGroup").useCache(false).count()
+        const outputs = ["n", "y", "m", "inside", "S"]
+        const run = given => call(S + "run#MathModel", { mathModelId: "subsets", inputs: given, outputs }).results
+        const first = run({ J: ["a", "b", "c", "d", "e"], v: [-2, 0, 1, 2, 4] })
+        const second = run({ J: ["p", "q"], v: [-1, -3] })
+        const groupsRun = ec.entity.find("moqui.basic.Enumeration").condition("enumTypeId", "EnumGroup").useCache(false).count()
+        const marked = ["Subsets_P", "Subsets_R", "Subsets_S", "Subsets_T"].map(id => {
+            const t = one("moqui.math.Tensor", "tensorId", id)
+            return t ? `${t.purposeEnumId}/${t.dataTypeEnumId}` : "none"
+        })
+        return {
+            first: ["n", "y", "m", "inside"].map(k => scalar(first[k])),
+            members: Array.from(first.S).map(Number),
+            second: ["n", "y", "m", "inside"].map(k => scalar(second[k])),
+            runsAdd: groupsRun - groupsLoaded,
+            loaded: groupsLoaded - groupsBefore,
+            marked
+        }
+    },
+    then({ first, members, second, runsAdd, marked }) {
+        // R = {4, 6}; S = {c, d, e} (v = 1, 2, 4): y = 1 + 1/2 + 1/4; T = {c, d}
+        first.join(",") == "2,1.75,2,1"
+        members.join(",") == "0,0,1,1,1"
+        // the other run: S empty, no 1/v of a non-member
+        second.join(",") == "2,0,0,1"
+        // a run makes no Enumeration of its subsets (B245)
+        runsAdd == 0
+        marked.every(m => m == "TpSubset/DtBool")
     }
 })

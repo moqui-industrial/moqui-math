@@ -453,6 +453,11 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                                     items: elems,
                                 },
                             );
+                        } else if is_set_expression(expr, scope) {
+                            // `let C = A ∩ B`, `let C = {x ∈ A | P(x)}` (Language.md 8.18, B2): a set; its members are
+                            // the lowering's
+                            scope.sets.insert(name.clone(), (false, Vec::new()));
+                            scope.symbols.insert(name.clone(), MathType::Set { ordered: false, items: Vec::new() });
                         } else {
                             scope.symbols.insert(name.clone(), ty);
                         }
@@ -890,6 +895,34 @@ fn infer_expr(
         } => {
             let before = diags.len();
             // `∫_Ω e` is a number, `{(x, y) ∈ ∂Ω : c}` a region (Language.md 8.15)
+            // `{x ∈ A | P(x)}`, `{x ∈ A : P(x)}`: x is bound in the condition (Language.md 8.18, B2)
+            if callee == crate::forms::COMPREHENSION
+                || (callee == crate::forms::PART && matches!(data_args[0].value, ExprAst::Ident { .. }))
+            {
+                if let ExprAst::Ident { name, .. } = &data_args[0].value {
+                    let mut inner = Scope {
+                        symbols: scope.symbols.clone(),
+                        sets: scope.sets.clone(),
+                        unknowns_missing: scope.unknowns_missing,
+                        lines: scope.lines.clone(),
+                        defined: HashMap::new(),
+                        formulas: scope.formulas.clone(),
+                    };
+                    inner.symbols.insert(name.clone(), MathType::Scalar { unit: None });
+                    // the domain of a part is a region, `∂Ω`, which the lowering reads (8.15)
+                    if callee == crate::forms::COMPREHENSION {
+                        infer_expr(&data_args[1].value, scope, file, vocab, diags);
+                    }
+                    infer_expr(&data_args[2].value, &inner, file, vocab, diags);
+                }
+                return MathType::Unknown;
+            }
+            if callee == crate::forms::SUBSET_EQ || callee == crate::forms::PROPER_SUBSET {
+                for a in data_args {
+                    infer_expr(&a.value, scope, file, vocab, diags);
+                }
+                return MathType::Unknown;
+            }
             if callee == crate::forms::OVER || callee == crate::forms::PART {
                 infer_expr(&data_args[if callee == crate::forms::OVER { 0 } else { 2 }].value, scope, file, vocab, diags);
                 return if callee == crate::forms::OVER { MathType::Scalar { unit: None } } else { MathType::Unknown };
@@ -1071,6 +1104,21 @@ fn infer_expr(
     }
 }
 
+/// Whether an expression is a set made of sets: `∪ ∩ ∖` of sets, a comprehension over one (Language.md 8.18, B2).
+fn is_set_expression(e: &ExprAst, scope: &Scope) -> bool {
+    match e {
+        ExprAst::Ident { name, .. } => scope.sets.contains_key(name),
+        ExprAst::SetLit { items, .. } => items.iter().all(|i| matches!(i, ExprAst::Number { .. })),
+        ExprAst::Binary { op: BinOp::Union | BinOp::Inter | BinOp::SetDiff, left, right, .. } => {
+            is_set_expression(left, scope) && is_set_expression(right, scope)
+        }
+        ExprAst::Call { callee, data_args, .. } if callee == crate::forms::COMPREHENSION || callee == crate::forms::PART => {
+            data_args.get(1).is_some_and(|d| is_set_expression(&d.value, scope))
+        }
+        _ => false,
+    }
+}
+
 fn collect_patch_idents(expr: &ExprAst, scope: &mut Scope) {
     match expr {
         ExprAst::Ident { name, .. } => {
@@ -1102,7 +1150,7 @@ fn array_of_elements(name: &str, e: &ExprAst) -> Option<String> {
     let letters = |n: &str| -> Option<(String, Vec<char>)> {
         let (base, suffix) = n.rsplit_once('_')?;
         let letters: Vec<char> = suffix.chars().filter(|c| !matches!(c, '{' | '}' | ',')).collect();
-        (!base.is_empty() && !letters.is_empty() && letters.iter().all(char::is_ascii_alphabetic))
+        (!base.is_empty() && !letters.is_empty() && letters.iter().all(|c| c.is_alphabetic()))
             .then(|| (base.to_string(), letters))
     };
     let (base, indices) = letters(name)?;

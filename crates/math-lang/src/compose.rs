@@ -1443,7 +1443,20 @@ fn rename(e: &mut ExprAst, map: &HashMap<String, Subst>) {
                 set_span(&mut x, *span);
                 *e = x;
             }
-            None => {}
+            // `v_x`, the value of `v` at the member `x` of a quantifier or a comprehension (Language.md 8.18): the
+            // renamed `v` at the same member
+            None => {
+                if let Some((base, at)) = name.split_once('_') {
+                    let to = match map.get(base) {
+                        Some(Subst::Name(n)) => Some(n.clone()),
+                        Some(Subst::Expr(ExprAst::Ident { name: n, .. })) => Some(n.clone()),
+                        _ => None,
+                    };
+                    if let Some(n) = to {
+                        *name = format!("{n}_{at}");
+                    }
+                }
+            }
         },
         ExprAst::Call {
             callee,

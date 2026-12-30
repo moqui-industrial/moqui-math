@@ -582,3 +582,13 @@ fn a_design_pattern_in_a_use_takes_the_implementation_that_fits() {
     let two = run(&block("uses PatternResidualBlock(Linear, Linear)", "x = a"), &opts).err().expect("refused");
     assert!(two.iter().any(|d| d.code == "M042" && d.message.contains("fits this use")), "{two:?}");
 }
+
+#[test]
+fn a_subset_computed_by_a_component_of_the_database_stays_a_subset() {
+    let pos = "definition Pos : DeepLearningModel\n  let A be a set\n  let v ∈ ℝ^A\n  S ≔ {x ∈ A | v_x > 0}\n";
+    let block = "definition Block : DeepLearningModel\n  let A be a set\n  let w ∈ ℝ^A\n  uses Pos as p\n  p: v = w\n  P ≔ p.S\n  n ≔ |P|\n  t ≔ Σ_{x ∈ P} 1/w_x\n";
+    let (expected, got) = formal_records(&[("Pos", pos)], block);
+    assert_eq!(got, expected, "{}", differences(&expected, &got));
+    assert!(got.keys().any(|k| k.contains("moqui.math.Tensor") && k.contains("symbol=p.S ") && k.contains("purposeEnumId=TpSubset")), "p.S is a subset");
+}
+

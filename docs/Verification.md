@@ -1568,3 +1568,35 @@ but J is empty"), `E002` is a tuple set without tuples only, and `test/math/erro
 | moqui-device | features 65: 57 passed, 2 failed (ComputePrep nvidia-smi and fencing token, the known baseline), 6 ignored | FAIL (2 known) |
 | moqui-device native ONNX | features 17: 14 passed, 3 ignored | PASS |
 | Italian messages | the new ones in mr-l10n; untranslated back to the baseline of 20 | PASS |
+
+## Block B2: sets made of sets, and the corrections of B1 (Language.md 8.18)
+
+On 3bc265f with the B2 changes, everything on one revision. The framework under it is codex-workbench at ff4b9cf0a0
+(upstream master merged: AccountPolicy.js is there); `Cargo.lock` follows the framework's lock (datamatrix 0.4.1, the
+framework crates 0.165.1, quickjs-oxide 590e6d9), nothing else.
+
+| Check | Test | Result |
+|---|---|---|
+| B2.0.1 synthetic names `ι⟨A⟩`, `χ⟨B,A⟩`: BC/A against C/AB gives p = 1, q = 0; names written `χAB`, `ιA` kept apart | B226 `set_algebra.rs` | PASS |
+| B2.0.2 2^53−1 and 2^53 members exact, 2^53+1 `M001`; a member written twice `M014` (a tuple may repeat) | B227, B210 `set_tests.rs` | PASS |
+| B2.0.3 letters of any alphabet (θ ∈ Θ, λ ∈ Λ); ∃! of a tuple vs nested ∃! | `set_algebra.rs` | PASS |
+| B2.0.4 a body without the variable: the count identities, nothing evaluated over ∅ | `set_algebra.rs` | PASS |
+| 20 laws fixed by the text (∪ ∩ ∖, comprehension, ⊆ ⊂ = ≠, another order) on Reference, Faer, Candle, alone and together | B202–B209 | PASS |
+| 1024 pairs of subsets of five members on three engines, 32768 triples on the Reference, against BTreeSet | B203–B207, B211–B215, B230 | PASS |
+| Subsets computed by the run: Σ_{x∈S} 1/v_x = 1.75, log on members only, the same model run again with S empty | B201, B218–B221, B231–B239 | PASS |
+| A set given at the run (`let J be a set`): subsets, a subset of a subset, a cardinality in a later formula, another run with other members and size | B216, B232–B235 | PASS |
+| Sizes 31, 32, 33, 63, 64, 65 | B229 | PASS |
+| Stored and run again by the model id with other members; a run adds no group; S, T, P, R are `TpSubset`/`DtBool` | B223, B240, B245 `MathSets.spec.js` | PASS |
+| A component of the database that computes a subset: records equal those of the text, the subset kept | B224 `stored_tests.rs` | PASS |
+| Refusals: two carriers (also two sets of the run), a `let` of data, a computed subset as an axis (B222) | B217, B241, B222 | PASS / PARTIAL |
+| Found on the way: `out ≔ S` recursed forever; `v_x` not renamed in a text composition; a copied subset lost its boolean type; a tuple `(1, 1)` refused as a set; a part `{x ∈ ∂Ω : …}` read its region; `3 ∈ E` went to `TtMembership` | | fixed |
+| Not yet run | B228 (limits, with BM21), B243 (subsets after a model change), B244 connected models | NOT RUN / PARTIAL |
+| Crates | math-engines 521, math-lang 115, root 49, math-ir 26, worker-proto 2, math-text 1: 0 failed; `--locked` | PASS |
+| Worker | fake worker, image rebuilt, worker tests rc 0 | PASS |
+| Server build, `moqui check` | rc 0 | PASS |
+| Lints | the merge brings `script-lib-copy`: 7 in moqui-device (separate commit), `CatalogTime.js:5` (catalog agent) | open, reported |
+| moqui-math | features 274: 273 passed, then MathSets 4/4 after the B1 spec took the new id `SetLaws_iotau27e8Eu27e9` | PASS (features) |
+| mantle-compliance | features 123: 123 passed | PASS (features) |
+| moqui-device | features 65: 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored | FAIL (2 known) |
+| Runners | exit code 1: the demo data of mr-home (`homePhotos` adapter not registered) and mr-boss (ECA `CallLinkAtHome`), visible now that AccountPolicy.js loads | external, reported |
+| Italian messages | the new ones in mr-l10n; untranslated back to the baseline of 20 | PASS |

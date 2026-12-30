@@ -348,7 +348,7 @@ From lowest to highest precedence:
 | `M011` | `Σ` or `Π` without `_{j∈J}` where no symbol of that name is declared: neither a sum nor a symbol |
 | `M012` | `max` / `min` without the subscript that declares the unknowns (`max 3x + 4y`); the undeclared unknowns are not reported again as `M003` |
 | `M013` | Imperative / procedural construct (`for`, `while`, statement `if`) forbidden |
-| `M014` | Duplicate symbol definition: a name given its value twice in one definition (5), two `≔` or a `let … =` and a `≔`, with the line of the first; a member repeated in `where J = {a, a}`; two definitions, or two models, of one name in a text, with the line of the first (their records would share their keys, and the second would silently overwrite the first when loaded) |
+| `M014` | Duplicate symbol definition: a name given its value twice in one definition (5), two `≔` or a `let … =` and a `≔`, with the line of the first; a member repeated in `where J = {a, a}` or in `let J = {1, 1}`; two definitions, or two models, of one name in a text, with the line of the first (their records would share their keys, and the second would silently overwrite the first when loaded) |
 | `M015` | Deterministic 40-char ID collision |
 | `M016` | Unknown catalog operation or enum ID |
 | `M017` | Free index: an index of index notation bound neither by an enclosing `Σ`/`Π` nor by the line's `∀` (once per index and line); or the index of a `Σ` that its expression does not use |
@@ -382,7 +382,7 @@ From lowest to highest precedence:
 | `M045` | An optimisation problem against its form (8.5): a second `min` or `max` in a definition, an unknown that nothing reads, bounds known in the text whose lower is above the upper |
 | `M046` | A coordinate system (8.3) without its space (`let a, b be coordinate systems` without `in ℝ²`, `in ℝ³`, `in ℝ^n`), a space that is not ℝⁿ, a change of coordinates `T_{a→b} ≔ A` between systems of two spaces, or with a matrix neither n × n nor (n + 1) × (n + 1) for systems in ℝⁿ; a homogeneous matrix whose last row is not (0 … 0 1); an inverse or composition whose systems do not chain to those of the left side, or that mixes a linear and a homogeneous form; a change of coordinates applied with other than one argument; a change of coordinates whose n (of either system) or matrix size is not known in the text, or whose linear part is singular, or singular at the working precision, with its values in the text |
 | `M047` | A dimension that is not a whole number of 0 or more below 2⁵³: `let n = 3.7` (or a negative, infinite or too large `n`) used in `ℝ^n`, `ℝ^{n×m}`, a tensor's shape or a coordinate space; never cut to a whole number |
-| `M048` | A quantifier (8.18) that is not computed: over a name that is not a finite set of the definition (`∀ x ∈ ℝ`, over a scalar), with a variable that is not one letter, `∃!` of several variables (B3), a body that does not depend on the variable; a bound member used as a number when the members of its set come with the model; `x ∈ B` against a set whose members are not numbers fixed in the text, as those of the set of x (members of two sets are never matched by name) |
+| `M048` | A finite set or a quantifier (8.18) that is not computed: a `let` of a set whose members depend on data, parts over two carriers; over a name that is not a finite set of the definition (`∀ x ∈ ℝ`, over a scalar), with a variable that is not one letter, `∃!` of several variables (B3), a body that does not depend on the variable; a bound member used as a number when the members of its set come with the model; `x ∈ B` against a set whose members are not numbers fixed in the text, as those of the set of x (members of two sets are never matched by name) |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
@@ -2652,6 +2652,67 @@ letter, ∃! of several variables, a body without the variable, a member of a se
 against a set without fixed numbers) and `M018` (a letter bound twice, or the name of a symbol). Tests:
 `math-lang` `set_tests` (records of ∅, the refusals, renaming), `math-engines` `empty_sets` and `quantifiers`
 (21 laws on Reference, Faer and Candle, each alone and all together).
+
+**B2: sets made of sets.** A set can be written with `∪`, `∩`, `∖` and the comprehension `{x ∈ A | P(x)}` (also
+`{x ∈ A : P(x)}`), as the domain of a quantifier or of `Σ`, on the right of `x ∈`, inside `|·|`, on both sides of
+`⊆` (ASCII `subset`), `⊂`, `=` and `≠`, on the right of `let C = …` and of `R ≔ …`. The principle is
+𝒫(K) ≅ 𝔹^K: a subset of a finite carrier K is its characteristic function χ : K → 𝔹. Two declarations, two meanings.
+
+- *`let` declares a set.* `let C = A ∩ B` names a set whose members the text fixes: every set in the expression has
+  numbers fixed in the text and every condition is made of those numbers and the bound member (arithmetic, `mod`,
+  comparisons, `∧ ∨ ¬`). The translation computes the members by value, as if `let C = {3, 4}` had been written
+  (its `EnumerationType`, `Enumeration`s and group); the order is that of the first operand (then of the second, for
+  `∪`), and a comprehension keeps the order of its domain. A `let` whose members depend on data (`v_x > 0`, or
+  `x > k` with `let k = 2`, which a model can change) is `M048`: such a subset is computed, with `≔`. `let J be a set`
+  keeps its meaning, a set whose members come with the model.
+- *`≔` computes a subset.* `R ≔ P ∩ Q`, `S ≔ {x ∈ A | v_x > 0}`: the value is the characteristic function over the
+  carrier, a boolean array over K, computed by the run (an expression fixed by the text may be folded, its formula
+  kept). The result `Tensor` has `purposeEnumId="TpSubset"` (as a tuple set has `TpTupleSet`): read back from the
+  records, without the source, it is a subset of the set of its axis, not a vector of booleans like `let b ∈ 𝔹^K`.
+  A run makes no `Enumeration` or group for it. R is then a set: `x ∈ R` is `R_x`, `|R|`, `∀ x ∈ R`, `R ⊆ S`,
+  `{x ∈ R | …}`.
+- *The carrier.* Parts of one expression are subsets of one carrier: the set every part is over (A for
+  `{x ∈ A | v_x > 0} ∩ {x ∈ A | v_x < 3}`), or, for sets of fixed numbers only, their union by value, declared once
+  under its members as name (`{1, 2, 3, 4, 5}`). `x ∈ B ∪ C` is `x ∈ B ∨ x ∈ C`, `∩` is `∧`, `∖` is `∧ ¬`. Two masks
+  are never combined because they have the same length: parts over two different carriers are `M048`, and so are
+  members of a set of the model matched with numbers.
+- *The domain is the subset's, also at the run.* Over a set the text fixes (a `let`, or an expression written inline,
+  declared once under its members as name), the quantifier is over its members. Over a subset computed by the run,
+  the run first takes the positions of its members (`nonzero` of χ), then the values of the body's arrays at those
+  positions only (`index_select`), and evaluates the body on them: with A = {1, …, 5}, v = (−2, 0, 1, 2, 4) and
+  S ≔ {x ∈ A | v_x > 0}, `Σ_{x∈S} 1/v_x` is 1 + 1/2 + 1/4 = 1.75 and 1/0 is never computed. `∃` is `any` of the body
+  on them, `∀` is `¬any(¬…)`, `∃!` is a count equal to 1, `Σ` their sum; with no member, `∃` is false, `∀` true and
+  `Σ` 0. A comprehension over a computed subset, `{x ∈ R | Q(x)}`, evaluates Q on the members of R only and writes
+  its χ back over K. In this version the body over a computed subset reads x alone (arrays over K at x, the member
+  x, `x ∈ …`): another bound variable in it is `M048`, until the products of sets (B3).
+- *Values are computed.* `|S|` is the count of χ over K, `S ⊆ T` is `¬any(χ_S ∧ ¬χ_T)`, `S = T` is
+  `S ⊆ T ∧ T ⊆ S`, `S ⊂ T` is `S ⊆ T ∧ any(χ_T ∧ ¬χ_S)`, `S ≠ T` is `¬(S = T)`: booleans and counts of the run.
+  `|J|` of a set whose members come with the model, with no data over it to count, is not a value of this version
+  (`M048`).
+- *A number before `∈`.* `3 ∈ E`, with E a set expression or a computed subset, is `∃ x ∈ E: x = 3`, by value when
+  the text fixes the members of E, at the run otherwise; `3 ∉ E` is its negation.
+- *A computed subset is not an axis.* Its members are known only at the run, so data are declared over its carrier
+  and read on it: `let w ∈ ℝ^J` and `Σ_{x ∈ S} w_x`, not `let w ∈ ℝ^S` (`M048`, B222). A component that computes a
+  subset gives it to the definition that uses it as a subset of the same carrier: its record keeps `TpSubset`, read
+  back from the database without the source.
+
+**B2.0, corrections to B1.** The names the translation makes for the vector of the members (`ι⟨A⟩`) and for a
+characteristic function by value (`χ⟨B,A⟩`) are written with `⟨ ⟩` and a comma, which no name of the text has: two
+pairs of sets never share one, and a name written in the text never meets one. A whole number without an exact binary64
+value is refused where it is written (`M001`, 2.3): 9007199254740993 never becomes a member read as 9007199254740992,
+while 9007199254740991 and 9007199254740992 are exact, and the members matched by value are the numbers written. A
+member written twice in a set is `M014`. The variable of a quantifier is one letter of any alphabet (`∀ θ ∈ Θ: θ > 0`). `∃! x, y ∈ A`
+is the uniqueness of a pair, refused until B3; `∃! x ∈ A: ∃! y ∈ A: P`, written nested, is computed. A body without
+the variable is read with the counts of the set: `∃ x ∈ S: P` is `|S| > 0 ∧ P`, `∀ x ∈ S: P` is `|S| = 0 ∨ P`,
+`∃! x ∈ S: P` is `|S| = 1 ∧ P`, and over ∅ P is not evaluated.
+
+With A = {1, 2, 3, 4} and B = {3, 4, 5}: `let C = A ∩ B` is {3, 4}, A ∪ B = {1, 2, 3, 4, 5}, A ∖ B = {1, 2},
+`|A ∩ B| = 2`, `|A ∪ B| = 5`, `|A ∖ B| = 2`, `|∅| = 0`, `{x ∈ A | x mod 2 = 0} = {2, 4}`, `A ∩ B ⊆ A` true,
+`A ⊆ B` false, `A ∩ B ⊂ B` true, `A ∩ B = B ∩ A` true, `A ∪ ∅ = A` true, `A ∩ ∅ = ∅` true, `∅ ⊆ A` true. With
+A = {1, …, 6}: P ≔ {x ∈ A | x mod 2 = 0} is (0, 1, 0, 1, 0, 1), Q ≔ {x ∈ A | x > 3} is (0, 0, 0, 1, 1, 1),
+R ≔ P ∩ Q is (0, 0, 0, 1, 0, 1), |R| = 2. Tests: `math-lang` `set_tests` (records, folds, refusals, names),
+`math-engines` `set_algebra` (values on Reference, Faer and Candle, the exhaustive oracle over the 32 subsets of a
+five-member set), the register B201–B245.
 
 **Order of the work.** B1 the empty set, ∈ ∉ on bound members, and the quantifiers ∀ ∃ ∃! over sets with fixed
 members and over carriers of a model (the arrays above); B2 comprehension, ∪ ∩ ∖ ⊆ ⊂ = and |·| on subsets of one
