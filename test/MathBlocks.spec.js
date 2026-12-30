@@ -75,13 +75,15 @@ feature("the symbols of a run are those of the members written in the definition
         const all = call(S + "run#MathModel", { location: RESIDUAL, modelName: "residual", inputs: inputs(2) }).results
         const told = (given) => failure(() => call(S + "run#MathModel", { location: RESIDUAL, modelName: "residual", inputs: given }))
         const { "W⁽ˡ⁾": W, ...noWeights } = inputs(2)
-        return { names: Object.keys(all).sort().join(" "), order: told(inputs(2, [1, 0])), none: told(inputs(0)),
+        return { names: Object.keys(all).sort().join(" "), order: told(inputs(2, [1, 0])), zero: call(S + "run#MathModel", { location: RESIDUAL, modelName: "residual", inputs: inputs(0) }).results,
             data: told(Object.assign(inputs(2), { "s⁽ˡ⁾": [1] })), missing: told(noWeights) }
     },
-    then({ names, order, none, data, missing }) {
+    then({ names, order, zero, data, missing }) {
         names == ["a⁽⁰⁾", "a⁽¹⁾", "h⁽⁰⁾", "h⁽¹⁾", "h⁽²⁾", "h⁽ᴸ⁾", "y"].sort().join(" ")
         order.includes("E007: L: the members of a block ∀ are whole numbers that increase, not 1, 0")
-        none.includes("E002")
+        // no member: no layer, h⁽ᴸ⁾ is the start 2 x = (2, −1) (Language.md 8.18)
+        zero["h⁽ᴸ⁾"].join(",") == "2,-1"
+        Number(zero.y) == 1
         data.includes("E003")
         data.includes("s⁽ˡ⁾")
         // line 6 of the file declares the family

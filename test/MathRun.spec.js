@@ -250,7 +250,7 @@ const PLAN_WITH_FLOOR = [
 // the same without the where: J and I come from the run
 const PLAN_NO_WHERE = PLAN_WITH_FLOOR.split("  where")[0]
 
-feature("every run error E001–E006 reads <file>:<line>:<col>: Exxx: <message>, and a recorded run keeps it as JSON with its code", {
+feature("every run error E001, E003–E006 reads <file>:<line>:<col>: Exxx: <message>, and a recorded run keeps it as JSON with its code", {
     when() {
         login("john.doe")
         // recorded runs (persist=true): those that get as far as the run keep the error in MathModelRun.errors
@@ -260,7 +260,6 @@ feature("every run error E001–E006 reads <file>:<line>:<col>: Exxx: <message>,
         const goFree = inputs => call1(PLAN_NO_WHERE, inputs)
         const errs = {
             E001: goFree({ I: ["machineA", "machineB"], c: [40, 30] }),
-            E002: go({ J: [] }),
             E003: go({ J: ["standard", "premium", "deluxe"] }),
             E004: go({ c: { standard: 40, premiun: 30 } }),
             E005: go({ J: ["standard", "deluxe"], c: [40, 55], u: [40, 30], a: [[2, 2], [1, 1]] }),
@@ -275,16 +274,18 @@ feature("every run error E001–E006 reads <file>:<line>:<col>: Exxx: <message>,
                 stored[code] = JSON.parse(run.errors)
             }
         }
-        return { errs, stored }
+        // J given empty is the empty set (Language.md 8.18): the two values of c do not fit it
+        const empty = go({ J: [] })
+        return { errs, stored, empty }
     },
-    then({ errs, stored }) {
+    then({ errs, stored, empty }) {
         Boolean(/<inline>\.math:\d+:\d+: E001: set J has no members: give them in the where or in the inputs/.test(errs.E001))
-        Boolean(/<inline>\.math:\d+:\d+: E002: set J is empty/.test(errs.E002))
+        Boolean(/<inline>\.math:\d+:\d+: E003: c has 2 values but J is empty/.test(empty))
         Boolean(/<inline>\.math:\d+:\d+: E003: c has 2 values but J has 3 members \(standard, premium, deluxe\)/.test(errs.E003))
         Boolean(/<inline>\.math:\d+:\d+: E004: c: premium is missing; premiun is not a member of J/.test(errs.E004))
         Boolean(/<inline>\.math:\d+:\d+: E005: x_\{premium\}: premium is not a member of J \(standard, deluxe\)/.test(errs.E005))
         Boolean(/<inline>\.math:\d+:\d+: E006: J: standard repeated/.test(errs.E006))
-        // E001, E003, E005 stop a recorded run (found while building the problem); E002, E004, E006 stop the
+        // E001, E003, E005 stop a recorded run (found while building the problem); E004, E006 stop the
         // binding of the inputs, before the run exists
         Object.keys(stored).sort().join(",") == "E001,E003,E005"
         stored.E005.code == "E005"

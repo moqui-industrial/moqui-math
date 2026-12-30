@@ -308,8 +308,8 @@ From lowest to highest precedence:
 - **Sets without members (F2)**: `let J, I be sets` (order not significant) and `let L be an ordered set` declare
   sets whose members are data of each model (`where J = {a, b}`) or of each run (`inputs`); `let K = {a, b}` keeps
   its members fixed. A set without members is used as any set: dimensions (`ℝ^J`, `ℝ^{I×J}`), `Σ_{j∈J}`,
-  `∀ i ∈ I`. A `where` value on data over such a set needs the set's members in the same `where`, before it, and
-  `where J = {}` gives none (`M021`); a `where` cannot change the members of a fixed set (`M022`), nor repeat a
+  `∀ i ∈ I`. A `where` value on data over such a set needs the set's members in the same `where`, before it (`M021`),
+  and `where J = ∅` (or `{}`) gives it no member, the empty set (8.18); a `where` cannot change the members of a fixed set (`M022`), nor repeat a
   member (`M014`). A block
   `∀ ℓ ∈ L:` on it needs `ordered` (`M010`) and is unrolled by each run (8.7).
 - **Loading data**: `s ← "file"` is written only in a model's `where in "dir" verified by "manifest":`; in a
@@ -355,7 +355,7 @@ From lowest to highest precedence:
 | `M018` | Index bound twice: a `Σ_{i∈…}` inside a line already quantified by `∀ i ∈ …`, or two nested `Σ` over sets with the same index |
 | `M019` | Index on the wrong axis: `a ∈ ℝ^{I×J}` used as `a_{ji}` with `j ∈ J` (one error per use, at the first axis that does not match). Also a set of fixed members over an axis with a number as length, when they are not as many, or are numbers other than 1 to that length |
 | `M020` | An integer unknown of a model `solved by ConstraintProgramming` (or another method of the CP engine, `Pumpkin`) without a finite lower and upper bound: from its domain (𝔹; ℕ gives the lower one), a bound in the subscript (`0 ≤ x ≤ H`), or a constraint on the variable alone (`1 ≤ q ≤ 8`); a CP solver takes finite domains only |
-| `M021` | A set without members has none in the model: a `where` value on data over `J` without `J = {a, b}` before it in the same `where`, or `where J = {}` |
+| `M021` | A set without members has none in the model: a `where` value on data over `J` without `J = {a, b}` before it in the same `where`, or a tuple set given without tuples; `where J = ∅` (or `{}`) is the empty set, a valid binding (8.18) |
 | `M022` | A `where` that gives members to a set with fixed members in the definition (`let J = {a, b}` … `where J = {a, c}`) |
 | `M023` | A definition's name longer than the Moqui id width of 40 characters, or its title longer than the 255 characters of `modelName` |
 | `M024` | A catalog call with more than one data argument before the `;` (`Attention(Q, K, V)`): only the first is its `TotSingle`; the others are given by role after the `;` (`Attention(Q; K, V)`) |
@@ -382,6 +382,7 @@ From lowest to highest precedence:
 | `M045` | An optimisation problem against its form (8.5): a second `min` or `max` in a definition, an unknown that nothing reads, bounds known in the text whose lower is above the upper |
 | `M046` | A coordinate system (8.3) without its space (`let a, b be coordinate systems` without `in ℝ²`, `in ℝ³`, `in ℝ^n`), a space that is not ℝⁿ, a change of coordinates `T_{a→b} ≔ A` between systems of two spaces, or with a matrix neither n × n nor (n + 1) × (n + 1) for systems in ℝⁿ; a homogeneous matrix whose last row is not (0 … 0 1); an inverse or composition whose systems do not chain to those of the left side, or that mixes a linear and a homogeneous form; a change of coordinates applied with other than one argument; a change of coordinates whose n (of either system) or matrix size is not known in the text, or whose linear part is singular, or singular at the working precision, with its values in the text |
 | `M047` | A dimension that is not a whole number of 0 or more below 2⁵³: `let n = 3.7` (or a negative, infinite or too large `n`) used in `ℝ^n`, `ℝ^{n×m}`, a tensor's shape or a coordinate space; never cut to a whole number |
+| `M048` | A quantifier (8.18) that is not computed: over a name that is not a finite set of the definition (`∀ x ∈ ℝ`, over a scalar), with a variable that is not one letter, `∃!` of several variables (B3), a body that does not depend on the variable; a bound member used as a number when the members of its set come with the model; `x ∈ B` against a set whose members are not numbers fixed in the text, as those of the set of x (members of two sets are never matched by name) |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
@@ -1847,7 +1848,8 @@ solving methods of `MoquiConf.xml` (8.6).
 - Over an ordered set without members (`let L be an ordered set`) the same text is unrolled by each run, when the
   members are known: the records hold the block once, and one model runs at any depth.
   - **Members** are whole numbers that increase, `(0, 1, 2)` as in a definition: from the model's `where L = (0, 1, 2)`
-    or the run's `inputs`. Others are `E007`; none is `E001` or `E002`, one twice `E006`.
+    or the run's `inputs`. Others are `E007`; none given is `E001`, one twice `E006`; given empty, the block has no
+    iteration and what follows it reads the start (`h⁽ᴸ⁾` is `h⁽⁰⁾`, 8.18), a value of a step itself (`a⁽ᴸ⁾`) is `E005`.
   - **In the block** there are `let` and `≔`, and `ℓ` is written in the superscripts `⁽ˡ⁾` and `⁽ˡ⁺¹⁾` only. A `≔` of
     `h⁽ˡ⁺¹⁾` needs a start before the block, `h⁽⁰⁾ ≔ …` or `let h⁽⁰⁾ ∈ …`, of the same shape; the members begin with its
     index. Anything else is `M010`.
@@ -2545,14 +2547,62 @@ of this section is then an operation on such arrays:
 
 The quantifier over the whole carrier is the same with χ_A all true, and is written without the mask.
 
-**1. The empty set is declared, not missing.** `let J = ∅` (ASCII `let J = {}`) is a set with fixed members, none:
-its `EnumerationType` and an `EnumGroup` of that type without members, which says "declared with no members". A
-set declared with `let J be a set` has no group: its members come with each model (`where J = (…)`, the model's
-group), and a model that gives none is an error at the run, not an empty set; `where J = ∅` gives the model's group
-with no members. `{∅}` and `{0}` have one member each. So: declared empty, cardinality 0; declared without members,
-unknown until the model; undeclared, `M003`; `{0}` and `{∅}`, cardinality 1. On the empty set, as in every book,
-`∀ x ∈ ∅: P(x)` is true, `∃ x ∈ ∅: P(x)` false, `|∅| = 0`, `Σ_{x∈∅} f(x) = 0` and `Π_{x∈∅} f(x) = 1`, whatever P
-and f are (an array over an axis of size 0, reduced: any of nothing is false, a sum 0, a product 1).
+**1. The empty set is declared, not missing** (B0.1). `let J = ∅` (ASCII `let J = {}`) is a set with fixed members,
+none: its `EnumerationType` and a group of that type, an `Enumeration` of type `EnumGroup` whose `relatedEnumTypeId`
+is the set's type, without `EnumGroupMember`. The group says "declared, with no members"; no member stands for the
+empty set and no field says it. A set declared with `let J be a set` has no group in the definition: its members come
+with each model (`where J = (…)`, the model's group), and a model or a run that gives none is `E001`, not an empty
+set; `where J = ∅` (or `J: []` in the inputs) gives the model's group with no members, a valid binding. `{∅}` and
+`{0}` have one member each. So: declared empty, cardinality 0; declared without members, unknown until the model;
+undeclared, `M003`; `{0}` and `{∅}`, cardinality 1. Zero elements is a size (0), an unknown size is no size: an
+array over an empty set has an axis of size 0, and `ℝ^{3×J}` with J empty is a 3 × 0 matrix (the product of a 3 × 0
+by a 0 × 4 is the 4-column zero matrix 0₃ₓ₄, every engine). The distinction holds in the compiler, the records, the
+closure of a model, PostgreSQL and the engines. On the empty set, as in every book: `|∅| = 0`; `∀ x ∈ ∅: P(x)` is
+true; `∃ x ∈ ∅: P(x)` and `∃! x ∈ ∅: P(x)` are false; `∅ ⊆ A`; `A ∪ ∅ = A`, `A ∩ ∅ = ∅`, `A × ∅ = ∅`;
+`Σ_{x∈∅} f(x) = 0`, `Π_{x∈∅} f(x) = 1`. The body of a quantifier over ∅ is not computed (its symbols and types are
+still checked): nothing in it can fail, since nothing is evaluated.
+
+**The domain of a quantifier is the domain of its body** (B0.2). `Σ_{x∈B} f(x)` and `∀ x ∈ B: P(x)` evaluate f and P
+on the members of B only: with A = {0, 1, 2} and B = {1, 2}, `Σ_{x∈B} 1/x` is 1.5, `∀ x ∈ B: 1/x > 0` is true and
+`∃ x ∈ B: log(x) = 0` is true, and no 1/0 or log(0) is ever computed. So a subset is not applied as `χ_B · f` over
+the carrier (0 · 1/0 is NaN): the members of B are selected first (their values, or a gather of the positions where χ_B
+is true) and f is evaluated on them alone. A guard after both branches are computed (`where`, `if … then … else` of
+arrays) is not a domain: an expression defined by cases evaluates each case where it holds, and the gradient of a
+case that does not hold is 0, not NaN.
+
+**Which members are the same** (B0.3). Operations between subsets of one carrier use their characteristic functions
+directly. Between two sets whose members are fixed numbers in the text (`A = {1, 2, 3, 4}`, `B = {3, 4, 5}`), the
+compiler takes their union as the common carrier (by value: 3 of A is 3 of B), so `A ∩ B = {3, 4}`, `A ∪ B = {1, …, 5}`,
+`A ∖ B = {1, 2}` need no declared universe (B2). Members of different sets are never matched by their labels: `z0` of
+G and `z0` of H are not the same member unless one set is declared a subset of the other. The equality of two sets
+does not depend on the order of their members; the order of an ordered set is the order of the axes over it.
+
+**Bound variables** (B0.4). A variable bound by `∀`, `∃`, `∃!`, a comprehension, `Σ` or `Π` exists from its binder
+to the end of the body: `∀ x ∈ A: P(x)` and `∀ y ∈ A: P(y)` are the same law, a name bound inside another binder of
+the same name is `M018`, and a bound name that is also a symbol of the definition hides it inside the body only
+(`M018` too when that would hide data the body reads). The records never depend on the bound name or on a generated
+id: renaming a bound variable gives the same records. Inside a component (`uses`), the bound names are the
+component's own.
+
+**Limits** (B0.5). The size of the array of a quantifier, the product of the sizes of its sets, is computed with
+checked arithmetic and checked before anything is made: in the text when the sets are fixed (`max-unrolled-records`
+is not involved, since nothing is written as records), at the run against the run's budget for enumerations (R041),
+`E030` past it. No combination of a product is ever a record. A run can be stopped while it evaluates. The strategy
+is the engine's: the whole array (this version), in blocks, or a search for a counterexample, since
+`∀ x ∈ A: P(x)` is `¬∃ x ∈ A: ¬P(x)` and that is a `find` (Pumpkin); the text does not change with it.
+
+**The law can be read from the records** (B0.6). The transformation that gives the value of a quantifier is a
+`TtTensorAny` (∃), a `TtNot` over a `TtTensorAny` of a `TtNot` (∀) or an equality of a count with 1 (∃!), and the
+arrays it reads name their sets through their indexing systems: from the records, without the `description`, a
+reader finds which sets are quantified and the predicate under them. The `description` keeps the line of the paper
+for people; nothing reads it to run or to rebuild the structure.
+
+**Bits are the engine's business** (B0.7). A characteristic function is a bitset; whether an engine keeps its booleans
+as bytes, as 64-bit words or as compressed sets is its choice, behind the same records and the same text: no entity,
+no field and no syntax says it, `math-ir` does not depend on a bitset crate, and a fingerprint never changes with the
+representation. The representation is chosen where a benchmark shows a gain (sizes 0, 1, 63, 64, 65, 127–129, 10³ to
+10⁶; densities 0 to 100 %), checked against the plain boolean arrays as the oracle, with the padding bits cleared and
+the complement taken within the carrier.
 
 **2. What a bound variable can be used for.** `x` bound by a quantifier or a comprehension over A is a member of A:
 it indexes the data over A (`v_x`, `M_{x,y}`), and it is compared and computed with as a number when the members of
@@ -2586,6 +2636,22 @@ fails on 4 of the 27 triples, and `(1 ⊕ 1) ⊕ 2 = 2 ≠ 1 = 1 ⊕ (1 ⊕ 2)` 
 `finite_magma.math`). F₂² has its laws on the same tables. In compliance, `Applicable(h) ≔ {r ∈ R | applies(r, h)}`
 is a column of the applicability relation `applies ∈ 𝔹^{R×H}`, and `Candidates(P) ≔ ⋃_{h ∈ Hooks(P)} Applicable(h)` is
 `any` over the hooks of P of that relation: χ(r) = ∃ h ∈ Hooks(P): applies(r, h).
+
+**B1 as built.** `∅` and `{}` are the empty set of item 1. `∀ x ∈ S: P`, `∃ x ∈ S: P` and `∃! x ∈ S: P` are read
+with one or more variables (`∀ x ∈ A, y ∈ B: …`, nested as written) over a finite set S of the definition, and
+translated before the formula: `∃` is a `TtTensorAny` along the axis of x (`ReductionDim`), `∀ x ∈ S: P` is
+`¬∃ x ∈ S: ¬P`, `∃! x ∈ S: P` is `Σ_{x∈S} 𝟙(P) = 1`. A bare x is the value of the member: a constant vector `ιS` over S
+with the members' numbers (`ιS_x`); `x ∈ B` and `x ∉ B` are a constant vector `χBS` over S, 1 on the members of S that
+are members of B by value (`χBS_x ≠ 0`, `= 0`). The same reading of a bare member holds in `Σ_{x∈S} f(x)`, so
+`Σ_{x∈C} 1/x` with C = {1, 2} is 3/2 and `Σ_{x∈A} 𝟙(x ∈ B)` is |A ∩ B|. Over ∅ the arrays have an axis of size 0: ∃ is
+false, ∀ true, ∃! and Σ give 0, and nothing in the body is evaluated; an engine broadcasts a size-1 axis against a
+size-0 one to size 0 (as NumPy), and Candle's `any` is a count capped at 1, so the empty axis gives false where its max
+refuses. A block `∀ ℓ ∈ L:` whose L is given empty has no iteration: what follows it reads its start (`h⁽ᴸ⁾` is
+`h⁽⁰⁾`, the composition of no step being the identity). Errors: `M048` (the quantifier is not computed: not a finite set, `ℝ` included, a variable of more than one
+letter, ∃! of several variables, a body without the variable, a member of a set of the model used as a number, `x ∈ B`
+against a set without fixed numbers) and `M018` (a letter bound twice, or the name of a symbol). Tests:
+`math-lang` `set_tests` (records of ∅, the refusals, renaming), `math-engines` `empty_sets` and `quantifiers`
+(21 laws on Reference, Faer and Candle, each alone and all together).
 
 **Order of the work.** B1 the empty set, ∈ ∉ on bound members, and the quantifiers ∀ ∃ ∃! over sets with fixed
 members and over carriers of a model (the arrays above); B2 comprehension, ∪ ∩ ∖ ⊆ ⊂ = and |·| on subsets of one
@@ -2621,7 +2687,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | Code | Meaning | Example |
 | --- | --- | --- |
 | `E001` | A set without members in the `where` and in the `inputs` | `E001 set J has no members: give them in the where or in the inputs` |
-| `E002` | An empty set | `E002 set J is empty` |
+| `E002` | A tuple set given without tuples (8.10); an empty set is a valid binding (8.18) | `E002 set J is empty` |
 | `E003` | Data of a size other than the members of their set (also the `where`'s data when the `inputs` give other members) | `E003 c has 2 values but J has 3 members (standard, premium, deluxe)` |
 | `E004` | Data by member name whose names are not the members | `E004 c: deluxe is missing; premiun is not a member of J` |
 | `E005` | An element `x_{m}` at a member the run's set does not have | `E005 x_{premium}: premium is not a member of J (standard, deluxe)` |

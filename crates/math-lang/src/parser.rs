@@ -2177,6 +2177,40 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// `∀ x ∈ A: P` and its kin (Language.md 8.18): the bound variables, each with its set (`x, y ∈ A` share one),
+    /// then `:` and the body to the end of the expression; the innermost variable is the last.
+    fn parse_quantifier(&mut self, sp: Span) -> ExprAst {
+        let op = if self.advance().kind == TokenKind::Forall {
+            BigOpKind::Forall
+        } else if self.eat(&TokenKind::Bang) {
+            BigOpKind::ExistsOne
+        } else {
+            BigOpKind::Exists
+        };
+        let mut bound: Vec<(String, ExprAst)> = Vec::new();
+        loop {
+            let mut names = vec![self.expect_ident("expected the variable of the quantifier, as in `∀ x ∈ A: P`").unwrap_or_default()];
+            while self.eat(&TokenKind::Comma) {
+                names.push(self.expect_ident("expected a variable of the quantifier").unwrap_or_default());
+            }
+            if !self.eat(&TokenKind::Elem) {
+                self.expect(&TokenKind::In, "expected `∈` after the variable of the quantifier, as in `∀ x ∈ A: P`");
+            }
+            let set = self.parse_expr(9);
+            bound.extend(names.into_iter().map(|n| (n, set.clone())));
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        self.expect(&TokenKind::Colon, "expected `:` before the body of the quantifier, as in `∀ x ∈ A: P`");
+        let mut body = self.parse_expr(0);
+        // `∃! x, y` is one pair, not one x with some y: each variable keeps ∃!, and the lowering says what it takes
+        for (var, set) in bound.into_iter().rev() {
+            body = ExprAst::BigOp { op, var, tuple: Vec::new(), summed: Vec::new(), set: Box::new(set), body: Box::new(body), span: sp };
+        }
+        body
+    }
+
     fn parse_set_lit(&mut self) -> ExprAst {
         let sp = self.advance().span; // {
         let mut items = Vec::new();
@@ -2890,6 +2924,8 @@ impl<'a> Parser<'a> {
                     span: sp,
                 }
             }
+            // `∀ x ∈ A: P`, `∃ x, y ∈ A, z ∈ B: P`, `∃! x ∈ A: P`: a boolean, one BigOp per bound variable (8.18)
+            TokenKind::Forall | TokenKind::Exists => self.parse_quantifier(sp),
             TokenKind::Sum | TokenKind::Prod => {
                 let op = if self.advance().kind == TokenKind::Sum {
                     BigOpKind::Sum

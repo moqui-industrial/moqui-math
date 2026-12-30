@@ -2291,6 +2291,7 @@ impl Unfold<'_> {
                 span,
                 ..
             } if tuple.is_empty()
+                && !op.is_quantifier()
                 && matches!(&**set, ExprAst::Ident { name, .. } if self.positions.contains_key(name))
                 && self
                     .axis_of(var, &mut (**body).clone())
@@ -2325,7 +2326,7 @@ impl Unfold<'_> {
                 body,
                 span,
                 ..
-            } if !var.is_empty() && matches!(**set, ExprAst::Interval { .. }) => {
+            } if !var.is_empty() && !op.is_quantifier() && matches!(**set, ExprAst::Interval { .. }) => {
                 let ExprAst::Interval { low, high, .. } = &mut **set else {
                     return;
                 };

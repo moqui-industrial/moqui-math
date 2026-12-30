@@ -456,7 +456,8 @@ pub fn broadcast_shape(a: &[usize], b: &[usize]) -> Result<Vec<usize>, String> {
         if da != db && da != 1 && db != 1 {
             return Err(format!("incompatible broadcast shapes {a:?} and {b:?}"));
         }
-        out[rank - 1 - i] = da.max(db);
+        // A size-1 axis stretches to the other one, also to 0: [1] against [0] is [0], an empty result.
+        out[rank - 1 - i] = if da == 1 { db } else { da };
     }
     Ok(out)
 }

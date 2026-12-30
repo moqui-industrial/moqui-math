@@ -214,7 +214,8 @@ fn members(view: &ModelView<'_>, set: &str) -> Result<Vec<i64>, MathError> {
     let names = view.set_members(set).ok_or_else(|| view.no_members(set))?;
     let numbers: Option<Vec<i64>> = names.iter().map(|m| m.parse().ok()).collect();
     match numbers {
-        Some(n) if !n.is_empty() && n.windows(2).all(|w| w[0] < w[1]) && n[n.len() - 1] < i64::MAX => Ok(n),
+        // no member is a block of no iteration (B0.1): what follows it reads the start
+        Some(n) if n.windows(2).all(|w| w[0] < w[1]) && n.last().is_none_or(|l| *l < i64::MAX) => Ok(n),
         _ => Err(MathError::coded(
             "E007",
             text!(
@@ -257,7 +258,7 @@ fn split_inputs(
                     id,
                 ));
             }
-            let size = all.data.len() / count;
+            let size = all.data.len().checked_div(count).unwrap_or(0);
             for (k, v) in repeated.members.iter().enumerate() {
                 let name = at(symbol, *v);
                 if inputs.tensors.contains_key(&name) {
@@ -457,6 +458,19 @@ impl Work {
 
     /// Takes the blocks and families away: what stays names their last value.
     fn outside(&mut self, sets: &BTreeMap<String, Repeated>) -> Result<(), MathError> {
+        // the symbol of what each step of a block gives (`h⁽ˡ⁺¹⁾`), for a block of no iteration
+        let mut gives: HashMap<String, String> = HashMap::new();
+        for ((kind, id), _) in self.template.iter().filter(|((k, _), _)| *k == "Transformation") {
+            let given = self.ir.entities.get(&entity_name(kind)).and_then(|m| m.get(id)).and_then(|t| {
+                t.iter().find_map(|(field, value)| {
+                    let object = target_of("moqui.math.Transformation", field).filter(|_| field.starts_with("result"))?;
+                    Some(self.template.get(&(object, value.clone()))?.1.clone())
+                })
+            });
+            if let Some(symbol) = given {
+                gives.insert(id.clone(), symbol);
+            }
+        }
         for (kind, id) in self.template.keys() {
             if let Some(m) = self.ir.entities.get_mut(&entity_name(kind)) {
                 m.remove(id);
@@ -471,6 +485,8 @@ impl Work {
                 });
                 if let Some(v) = last {
                     changed.push((entity.clone(), key.clone(), self.read_at(entity, attrs, *v)?));
+                } else if attrs.iter().any(|(f, v)| target_of(entity, f).is_some_and(|k| self.template.contains_key(&(k, v.clone())))) {
+                    changed.push((entity.clone(), key.clone(), self.read_start(entity, attrs, &gives)?));
                 }
             }
         }
@@ -478,5 +494,52 @@ impl Work {
             self.ir.insert_record(entity, key, attrs);
         }
         Ok(())
+    }
+
+    /// What follows a block of no iteration (its set has no member, Language.md 8.18, B0.1): `h⁽ᴸ⁾`, the value after
+    /// the last step, is the start `h⁽⁰⁾`, as the composition of no step is the identity. A value of a step itself
+    /// (`a⁽ˡ⁾`) has none.
+    fn read_start(&self, entity: &str, attrs: &Attrs, gives: &HashMap<String, String>) -> Result<Attrs, MathError> {
+        let mut out = Attrs::new();
+        for (field, value) in attrs {
+            let Some((kind, (set, symbol))) = target_of(entity, field).and_then(|k| Some((k, self.template.get(&(k, value.clone()))?)))
+            else {
+                out.insert(field.clone(), value.clone());
+                continue;
+            };
+            let symbol = if kind == "Transformation" { gives.get(value).cloned().unwrap_or_default() } else { symbol.clone() };
+            let base = symbol.strip_suffix(NEXT).unwrap_or_default();
+            let digits = |m: &str| !m.is_empty() && m.chars().all(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹⁻".contains(c));
+            let starts: Vec<&(&'static str, String)> = self
+                .by_symbol
+                .iter()
+                .filter(|(name, _)| !base.is_empty() && name.strip_prefix(base).and_then(|r| r.strip_prefix('⁽')?.strip_suffix('⁾')).is_some_and(digits))
+                .map(|(_, at)| at)
+                .collect();
+            let [(object, id)] = starts.as_slice() else {
+                return Err(MathError::coded(
+                    "E005",
+                    text!(
+                        "${symbol} has no value: the block ∀ ℓ ∈ ${set} has no member, and only what follows its last step reads its start",
+                        symbol = if symbol.is_empty() { value.clone() } else { symbol },
+                        set = set.clone()
+                    ),
+                    value,
+                ));
+            };
+            if kind == "Transformation" {
+                // the start's own transformation (`h⁽⁰⁾ ≔ 2 x`), or the start itself when it is data
+                let made = self.ir.entities.get("moqui.math.Transformation").and_then(|ts| {
+                    ts.iter().find_map(|(t, a)| a.iter().any(|(f, v)| f.starts_with("result") && v == id).then(|| t.clone()))
+                });
+                match made {
+                    Some(t) => out.insert(field.clone(), t),
+                    None => out.insert(field.replace("Transformation", object), id.clone()),
+                };
+            } else {
+                out.insert(field.replace(kind, object), id.clone());
+            }
+        }
+        Ok(out)
     }
 }

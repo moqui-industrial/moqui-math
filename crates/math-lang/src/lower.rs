@@ -2169,6 +2169,21 @@ impl<'a> Lowerer<'a> {
                         ],
                     );
                 }
+                // `let J = ∅`: a group of the set's type with no member says "declared, with no members"; a set
+                // declared without members has no group (Language.md 8.18, B0.1)
+                if members.is_empty() {
+                    let group = format!("{tid}_Members");
+                    self.push(
+                        "moqui.basic.Enumeration",
+                        &group,
+                        vec![
+                            ("enumId", group.clone()),
+                            ("enumTypeId", "EnumGroup".into()),
+                            ("relatedEnumTypeId", tid.clone()),
+                            ("description", format!("{name}: declared with no members")),
+                        ],
+                    );
+                }
                 self.add_sym(
                     name,
                     Sym::new(
@@ -2400,6 +2415,7 @@ impl<'a> Lowerer<'a> {
 
     fn define(&mut self, lhs: &DefineLhs, expr: &ExprAst, label: Option<&str>, purpose: &str) {
         let applied = self.apply_frames(expr);
+        let applied = self.apply_quantifiers(&applied);
         let expr = &applied;
         // the indices that its sums bind are those of the axes; a free one is of the elements that the line defines
         let before = self.diags.len();
@@ -3352,6 +3368,210 @@ impl<'a> Lowerer<'a> {
 
     /// `T_{a→b}(p)`, `T⃗_{a→b}(v)` (and `lin(T_{a→b})(v)`) written with the products and sums they are: `H p`, or
     /// `T⃗ p + t` for the homogeneous form; `T⃗ v` (Language.md 8.3, D9).
+    /// `∀`, `∃`, `∃!` over finite sets written with what every engine has (Language.md 8.18): `∀ x ∈ S: P` is
+    /// `¬∃ x ∈ S: ¬P` and `∃! x ∈ S: P` is `Σ_{x∈S} 𝟙(P) = 1`, so only `∃` remains, an `any` along the axis of S
+    /// (`node`). Inside a body, `x` alone is the member as a number, `ι_S_x` (the vector of the members of S, fixed
+    /// numbers of the text); `x ∈ B` and `x ∉ B` are the characteristic function of B on S (`χ`).
+    fn apply_quantifiers(&mut self, e: &ExprAst) -> ExprAst {
+        let mut out = e.clone();
+        self.rewrite_quantifiers(&mut out, &mut Vec::new());
+        out
+    }
+
+    fn rewrite_quantifiers(&mut self, e: &mut ExprAst, bound: &mut Vec<String>) {
+        let ExprAst::BigOp { op, var, tuple, set, body, span, .. } = e else {
+            for c in crate::derivative::children(e) {
+                self.rewrite_quantifiers(c, bound);
+            }
+            return;
+        };
+        if !op.is_quantifier() {
+            // Σ_{x ∈ S} f(x): a bare member x of a set of numbers is its value, as in a quantifier (B0.2); v_x is left as it is.
+            if *op == BigOpKind::Sum && tuple.is_empty() {
+                if let ExprAst::Ident { name, .. } = set.as_ref() {
+                    if matches!(self.d().syms.get(name).map(|s| &s.kind), Some(Kind::Set { .. })) {
+                        let (var, name) = (var.clone(), name.clone());
+                        self.bind_member(body, &var, &name);
+                    }
+                }
+            }
+            for c in crate::derivative::children(e) {
+                self.rewrite_quantifiers(c, bound);
+            }
+            return;
+        }
+        let (op, var, span) = (*op, var.clone(), *span);
+        self.span = span;
+        let written = format!("{} {var} ∈ {}", match op { BigOpKind::Forall => "∀", BigOpKind::ExistsOne => "∃!", _ => "∃" }, print_expr(set));
+        let set_name = match set.as_ref() {
+            ExprAst::Ident { name, .. } if matches!(self.d().syms.get(name).map(|s| &s.kind), Some(Kind::Set { .. })) => name.clone(),
+            other => {
+                self.error(
+                    codes::QUANTIFIER,
+                    text!(
+                        "`${quantifier}`: ${set} is not a finite set of the definition; a quantifier is computed over the members of one (Language.md 8.18), over ℝ or ℤ it is a statement for a prover",
+                        quantifier = written,
+                        set = print_expr(other)
+                    ),
+                );
+                *e = ExprAst::Number { value: 0.0, unit: None, span };
+                return;
+            }
+        };
+        if !tuple.is_empty() || var.chars().count() != 1 || !var.chars().all(|c| c.is_ascii_alphabetic()) {
+            self.error(
+                codes::QUANTIFIER,
+                text!("`${var}`: the variable of a quantifier is one letter, as in `∀ x ∈ ${set}: P(x)`", var = var, set = set_name),
+            );
+            *e = ExprAst::Number { value: 0.0, unit: None, span };
+            return;
+        }
+        if bound.contains(&var) || self.d().syms.contains_key(&var) {
+            self.error(
+                codes::INDEX_BOUND_TWICE,
+                text!("`${var}` is bound twice: a quantifier inside another, or over a name of the definition, takes another letter", var = var),
+            );
+            *e = ExprAst::Number { value: 0.0, unit: None, span };
+            return;
+        }
+        if op == BigOpKind::ExistsOne && matches!(body.as_ref(), ExprAst::BigOp { op: BigOpKind::ExistsOne, .. }) {
+            self.error(
+                codes::QUANTIFIER,
+                text!("`∃!` of several variables is one tuple of them, which comes with the products of sets (Language.md 8.18, B3)"),
+            );
+            *e = ExprAst::Number { value: 0.0, unit: None, span };
+            return;
+        }
+        let mut inner = (**body).clone();
+        self.bind_member(&mut inner, &var, &set_name);
+        bound.push(var.clone());
+        self.rewrite_quantifiers(&mut inner, bound);
+        bound.pop();
+        let ident = |name: &str| ExprAst::Ident { name: name.to_string(), span };
+        let exists = |body: ExprAst| ExprAst::BigOp {
+            op: BigOpKind::Exists,
+            var: var.clone(),
+            tuple: Vec::new(),
+            summed: Vec::new(),
+            set: Box::new(ident(&set_name)),
+            body: Box::new(body),
+            span,
+        };
+        let not = |x: ExprAst| ExprAst::Unary { op: UnOp::Not, expr: Box::new(x), span };
+        *e = match op {
+            BigOpKind::Forall => not(exists(not(inner))),
+            BigOpKind::ExistsOne => ExprAst::Binary {
+                op: BinOp::Eq,
+                left: Box::new(ExprAst::BigOp {
+                    op: BigOpKind::Sum,
+                    var: var.clone(),
+                    tuple: Vec::new(),
+                    summed: Vec::new(),
+                    set: Box::new(ident(&set_name)),
+                    body: Box::new(ExprAst::Call {
+                        callee: "𝟙".into(),
+                        subscript: None,
+                        data_args: vec![CallArg { name: None, value: inner, span }],
+                        role_args: Vec::new(),
+                        span,
+                    }),
+                    span,
+                }),
+                right: Box::new(ExprAst::Number { value: 1.0, unit: None, span }),
+                span,
+            },
+            _ => exists(inner),
+        };
+    }
+
+    /// In the body of a quantifier over `set`, `var` alone is the member as a number (`ι_set_var`), and `var ∈ B`,
+    /// `var ∉ B` the characteristic function of B on `set` (Language.md 8.18, B0.3): both only where the members are
+    /// numbers fixed in the text, matched by value; anything else is M048. A quantifier inside binds its own letter.
+    fn bind_member(&mut self, e: &mut ExprAst, var: &str, set: &str) {
+        match e {
+            ExprAst::Ident { name, span } if name == var => {
+                let span = *span;
+                match self.member_values(set) {
+                    Some(_) => *name = format!("{}_{var}", self.inclusion(set)),
+                    None => {
+                        self.span = span;
+                        self.error(
+                            codes::QUANTIFIER,
+                            text!(
+                                "`${var}` is a member of ${set}, which is a number only when the members of ${set} are numbers fixed in the text; here it indexes the data over ${set} (`v_${var}`)",
+                                var = var,
+                                set = set
+                            ),
+                        );
+                    }
+                }
+            }
+            ExprAst::Binary { op: op @ (BinOp::In | BinOp::NotIn), left, right, span }
+                if matches!(left.as_ref(), ExprAst::Ident { name, .. } if name == var) =>
+            {
+                let (negated, span) = (*op == BinOp::NotIn, *span);
+                let other = match right.as_ref() {
+                    ExprAst::Ident { name, .. } => Some(name.clone()),
+                    _ => None,
+                };
+                let chi = other.and_then(|b| {
+                    let (of, on) = (self.member_values(&b)?, self.member_values(set)?);
+                    Some((b, on.iter().map(|x| if of.contains(x) { 1.0 } else { 0.0 }).collect::<Vec<f64>>()))
+                });
+                let Some((b, values)) = chi else {
+                    self.span = span;
+                    self.error(
+                        codes::QUANTIFIER,
+                        text!(
+                            "`${var} ∈ …`: membership of a member of ${set} is computed against a set whose members are numbers fixed in the text, as those of ${set}; the members of two other sets are never matched by their names (Language.md 8.18)",
+                            var = var,
+                            set = set
+                        ),
+                    );
+                    return;
+                };
+                let name = format!("χ{b}{set}");
+                if !self.d().syms.contains_key(&name) {
+                    let dim = self.set_dim(set).expect("a set");
+                    self.array_decl(&name, vec![dim], Elem::Real, Some(vec![values]), None, None, false);
+                }
+                let test = ExprAst::Binary {
+                    op: if negated { BinOp::Eq } else { BinOp::Ne },
+                    left: Box::new(ExprAst::Ident { name: format!("{name}_{var}"), span }),
+                    right: Box::new(ExprAst::Number { value: 0.0, unit: None, span }),
+                    span,
+                };
+                *e = test;
+            }
+            // an inner quantifier of the same letter is told by `rewrite_quantifiers`
+            ExprAst::BigOp { var: inner, .. } if inner == var => {}
+            _ => {
+                for c in crate::derivative::children(e) {
+                    self.bind_member(c, var, set);
+                }
+            }
+        }
+    }
+
+    /// The members of a set fixed in the text, as numbers, when they all are.
+    fn member_values(&self, set: &str) -> Option<Vec<f64>> {
+        match self.d().syms.get(set).map(|s| &s.kind) {
+            Some(Kind::Set { members, free: false, .. }) => members.iter().map(|m| m.parse::<f64>().ok()).collect(),
+            _ => None,
+        }
+    }
+
+    /// `ι_S`, the members of `set` as numbers (the inclusion of S in ℝ): a vector over S, declared once.
+    fn inclusion(&mut self, set: &str) -> String {
+        let name = format!("ι{set}");
+        if !self.d().syms.contains_key(&name)
+            && let (Some(values), Some(dim)) = (self.member_values(set), self.set_dim(set))
+        {
+            self.array_decl(&name, vec![dim], Elem::Real, Some(vec![values]), None, None, false);
+        }
+        name
+    }
+
     fn apply_frames(&mut self, e: &ExprAst) -> ExprAst {
         if self.d().frames.is_empty() {
             return e.clone();
@@ -4231,6 +4451,8 @@ impl<'a> Lowerer<'a> {
                     ("TotSingle", Arg::Expr(&indices[0].start)),
                 ],
             ),
+            // `∃ x ∈ S: P`, what remains of the quantifiers after `apply_quantifiers` (Language.md 8.18)
+            ExprAst::BigOp { op: BigOpKind::Exists, var, body, .. } => self.exists(var, body, id, parent),
             ExprAst::BigOp {
                 op: BigOpKind::Sum,
                 var,
@@ -6606,6 +6828,30 @@ impl<'a> Lowerer<'a> {
     }
 
     /// `Σ_{j∈J} e` (T3.4).
+    /// `∃ x ∈ S: P`: `any` of the boolean P along the axis of x (Language.md 8.18). Over the empty set the axis has
+    /// size 0 and the answer is false, with nothing of P computed.
+    fn exists(&mut self, var: &str, body: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let axes = self.axes_of(body);
+        let Some(dim) = axes.iter().position(|a| a == var) else {
+            self.error(
+                codes::QUANTIFIER,
+                text!(
+                    "`∃ ${index} ∈ …`: its body does not depend on ${index}; write the body with ${index}, or without the quantifier",
+                    index = var
+                ),
+            );
+            return (Val::lit(0.0), None);
+        };
+        let (mut v, idx) = self.op(
+            id,
+            parent,
+            "TtTensorAny",
+            vec![("TotSingle", Arg::Expr(body)), ("TotParameter", Arg::Param("ReductionDim".into(), dim as f64))],
+        );
+        v.axes = self.axes_of_sum(var, body);
+        (v, idx)
+    }
+
     fn sum(&mut self, var: &str, body: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
         let res = (|| {
             if let ExprAst::Binary {
@@ -8794,10 +9040,7 @@ impl<'a> Lowerer<'a> {
                     }
                     members.push(m);
                 }
-                if members.is_empty() {
-                    self.error(codes::SET_WITHOUT_MEMBERS, text!("set ${set} is empty", set = target));
-                    return;
-                }
+                // `where J = ∅`: the model's group with no members, a binding (Language.md 8.18, B0.1)
                 set_value(values, target.clone(), Value::Set(members));
             }
             (Kind::Tuples { over, .. }, e) => {
@@ -12172,6 +12415,15 @@ pub fn print_expr(e: &ExprAst) -> String {
             body,
             ..
         } => {
+            let quantifier = match op {
+                BigOpKind::Forall => Some("∀"),
+                BigOpKind::Exists => Some("∃"),
+                BigOpKind::ExistsOne => Some("∃!"),
+                _ => None,
+            };
+            if let Some(q) = quantifier {
+                return format!("{q} {var} ∈ {}: {}", print_expr(set), print_expr(body));
+            }
             let sign = if *op == BigOpKind::Sum { 'Σ' } else { 'Π' };
             let set = print_expr(set);
             let bound = match (tuple.is_empty(), summed.is_empty()) {

@@ -1540,3 +1540,31 @@ Reproduced on the baseline: the file is in upstream `moqui/mr-moqui` master and 
 `codex-workbench` (`a132897d6`, also not at its newer `e704df84c`), while mr-mantle main (`cb5a547bc`) already uses it
 (`HouseholdShares.js`, `CalendarServices.xml`). Nothing of moqui-math, mantle-compliance or moqui-device is involved;
 no external component was changed. It ends when codex-workbench takes the upstream script.
+
+## Block B1: the empty set, membership and the finite quantifiers (Language.md 8.18)
+
+On 3f9d61d with the B1 changes, everything on one revision. The rule of B0.1 changed four tests that held the old one
+("an empty set is an error"): an empty set is now a valid binding, data that do not fit it is `E003` ("c has 2 values
+but J is empty"), `E002` is a tuple set without tuples only, and `test/math/errors/empty_set_in_where` is removed.
+
+| Check | Test | Result |
+|---|---|---|
+| B0.1 `∅`/`{}` a group of the set's type without members; `let J be a set` no group; `where J = ∅` and `J: []` valid; a set not given `E001`; `A·B` with J empty is 0₃ₓ₄ | B101 `empty_sets.rs`, `set_tests.rs`, `MathSets.spec.js` | PASS |
+| ∀ ∃ ∃! over finite sets: 21 laws by hand (nested, ∈ ∉, data over a set, over ∅: ∀ true, ∃ ∃! false, Σ 0) on Reference, Faer, Candle, alone and together | B102 `quantifiers.rs` | PASS |
+| B0.2 the domain is the set's: Σ_{x∈C} 1/x = 3/2, ∀ x ∈ C: 1/x > 0, ∃ x ∈ C: log x = 0; no 1/0 or log 0 computed | B102 | PASS |
+| M048 and M018: nine refusals with code and reason (ℝ, a scalar, several letters, ∃! of several variables, a body without the variable, a model member as a number, ∈ against a set without fixed numbers, bound twice) | B103 `set_tests.rs` | PASS |
+| B0.4 renaming the bound variables gives the same records | B104 | PASS |
+| Stored and run again from the model id alone; ∃ a `TtTensorAny` read from the records | B105 `MathSets.spec.js` 3/3 | PASS |
+| A block over an empty set: no iteration, h⁽ᴸ⁾ = h⁽⁰⁾, y = 1 on three engines; a step value at depth 0 `E005` | B106 `blocks.rs`, `MathBlocks.spec.js` | PASS |
+| Found on the way: `broadcast_shape` made [1] against [0] size 1 (index past the data, a panic on Reference and Faer); Candle's `any` refused an empty axis; a division by zero splitting a family over no member | B107 | fixed |
+| Mutation | the bound-twice check off: the refusal test fails | PASS |
+| R031 | empty and missing cases now explicit | PASS |
+| Crates | 701 passed, 0 failed, 5 ignored; `--locked` | PASS |
+| Worker | fake worker, image rebuilt, worker tests rc 0 | PASS |
+| Server build, `moqui check` | rc 0 | PASS |
+| Lints | entities: nothing on moqui-math; scripts: only `CatalogTime.js:5` (catalog agent's file) | open, reported |
+| moqui-math | features 273: 273 passed; runner exit code 1 (the AccountPolicy.js demo-data error above) | PASS (features) |
+| mantle-compliance | features 120: 120 passed | PASS (features) |
+| moqui-device | features 65: 57 passed, 2 failed (ComputePrep nvidia-smi and fencing token, the known baseline), 6 ignored | FAIL (2 known) |
+| moqui-device native ONNX | features 17: 14 passed, 3 ignored | PASS |
+| Italian messages | the new ones in mr-l10n; untranslated back to the baseline of 20 | PASS |

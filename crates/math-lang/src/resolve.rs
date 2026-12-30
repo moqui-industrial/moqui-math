@@ -1037,7 +1037,7 @@ fn infer_expr(
         | ExprAst::Abs { expr, .. }
         | ExprAst::Sqrt { expr, .. } => infer_expr(expr, scope, file, vocab, diags),
         ExprAst::BigOp {
-            var, tuple, set, body, ..
+            op, var, tuple, set, body, ..
         } => {
             let mut inner = Scope {
                 symbols: scope.symbols.clone(),
@@ -1050,7 +1050,11 @@ fn infer_expr(
             for v in std::iter::once(var).chain(tuple).filter(|v| !v.is_empty()) {
                 inner.symbols.insert(v.clone(), MathType::Scalar { unit: None });
             }
-            infer_expr(set, &inner, file, vocab, diags);
+            // `∀ x ∈ ℝ`: a number set, not a symbol; the translator says why it is not computed (M048, Language.md 8.18)
+            let number_set = op.is_quantifier() && matches!(set.as_ref(), ExprAst::Ident { name, .. } if matches!(name.as_str(), "ℝ" | "ℤ" | "ℕ" | "ℚ" | "ℂ"));
+            if !number_set {
+                infer_expr(set, &inner, file, vocab, diags);
+            }
             infer_expr(body, &inner, file, vocab, diags)
         }
         ExprAst::If {

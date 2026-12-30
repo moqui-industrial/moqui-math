@@ -2190,12 +2190,13 @@ fn e001_a_set_without_members_anywhere_stops_the_run() {
 }
 
 #[test]
-fn e002_an_empty_set_stops_the_run() {
+fn an_empty_set_is_bound_and_data_for_other_members_stop_the_run() {
+    // J given empty is the empty set (Language.md 8.18, B0.1); the where's c for two products does not fit it
     let src = corpus("production_plan.math").replace("solved by Simplex", "solved by InteriorPoint");
     let mut i = Inputs::default();
     i.sets.insert("J".into(), Vec::new());
-    let e = err_of(run_on("MmsmClarabel", &src, i, &[]), "E002");
-    assert_eq!(e, "set J is empty");
+    let e = err_of(run_on("MmsmClarabel", &src, i, &[]), "E003");
+    assert!(e.ends_with("has 2 values but J is empty"), "{e}");
 }
 
 #[test]
@@ -2258,12 +2259,13 @@ fn clarabel_load_limit_with_a_parameter_named_max_load_is_12() {
 }
 
 #[test]
-fn e002_an_empty_list_for_a_set_is_an_empty_set() {
-    // JSON `J: []` reaches the engine as an empty numeric input, not as members
+fn an_empty_list_for_a_set_is_an_empty_set() {
+    // JSON `J: []` reaches the engine as an empty numeric input, not as members: the empty set, as above
     let src = corpus("production_plan.math").replace("solved by Simplex", "solved by InteriorPoint");
     let mut i = Inputs::default();
     i.tensors.insert("J".into(), t(vec![0], Vec::new()));
-    assert_eq!(err_of(run_on("MmsmClarabel", &src, i, &[]), "E002"), "set J is empty");
+    let e = err_of(run_on("MmsmClarabel", &src, i, &[]), "E003");
+    assert!(e.ends_with("has 2 values but J is empty"), "{e}");
 }
 
 // ── 2-bis c: reductions and sorting ───────────────────────────────────────────────────────────────────────────────

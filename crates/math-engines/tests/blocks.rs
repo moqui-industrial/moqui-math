@@ -183,7 +183,9 @@ fn members_and_data_that_do_not_fit() {
             .insert("L".into(), members.iter().map(|m| m.to_string()).collect());
         run_model("MmsmReference", &residual(), "residual", &i, &[]).unwrap_err()
     };
-    assert_eq!(with(&[]).code, Some("E002"));
+    // L empty is a valid binding (Language.md 8.18, B0.1): two layers of data for no member do not fit
+    let none = with(&[]);
+    assert_eq!(none.code, Some("E003"), "{none:?}");
     assert_eq!(with(&["0", "0"]).code, Some("E006"));
     for members in [["1", "0"], ["a", "b"], ["0", "1.5"]] {
         let e = with(&members);
@@ -259,5 +261,16 @@ model two ≔ Two solved by Faer
                 .all(|(x, y)| (x - y).abs() < 1e-12),
             "{name}"
         );
+    }
+}
+
+/// A block over no member is no iteration: h⁽ᴸ⁾ is the start h⁽⁰⁾ = 2 x = (2, −1), as the composition of no layer
+/// is the identity (Language.md 8.18, B0.1).
+#[test]
+fn a_block_over_no_member_leaves_the_start() {
+    for engine in ["MmsmReference", "MmsmFaer", "MmsmCandle"] {
+        let out = run_model(engine, &residual(), "residual", &inputs_of(0), &["y", "h⁽ᴸ⁾"]).unwrap_or_else(|e| panic!("{engine}: {e:?}"));
+        assert_eq!(out.tensors["h⁽ᴸ⁾"].data, by_hand(0), "{engine}");
+        assert_eq!(out.tensors["y"].data, vec![1.0], "{engine}");
     }
 }

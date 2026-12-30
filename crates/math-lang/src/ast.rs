@@ -496,6 +496,18 @@ pub struct IndexSlice {
 pub enum BigOpKind {
     Sum,
     Prod,
+    /// `∀ x ∈ A: P`, `∃ x ∈ A: P`, `∃! x ∈ A: P` (Language.md 8.18): one bound variable each, nested for more.
+    Forall,
+    Exists,
+    ExistsOne,
+}
+
+impl BigOpKind {
+    /// Whether this is a quantifier, a boolean of its body over a finite set (Language.md 8.18).
+    #[must_use]
+    pub fn is_quantifier(self) -> bool {
+        matches!(self, Self::Forall | Self::Exists | Self::ExistsOne)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -129,4 +129,7 @@ pub mod codes {
     pub const COORDINATE_SPACE: &str = "M046";
     /// A dimension that is not a whole number of 0 or more below 2⁵³ (Language.md 8.3): never cut to one.
     pub const DIMENSION: &str = "M047";
+    /// A quantifier against its rules (Language.md 8.18): over what is not a finite set of the definition, a bound
+    /// variable that is not one letter or that hides another, a member used as a number where it is none.
+    pub const QUANTIFIER: &str = "M048";
 }

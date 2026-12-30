@@ -772,13 +772,7 @@ impl<'a> ModelView<'a> {
             if sym.kind != SymbolKind::Set {
                 return Err(MathError::at(text!("symbol `${name}` is not a set", name), &sym.record));
             }
-            if members.is_empty() {
-                return Err(MathError::coded(
-                    "E002",
-                    text!("set ${set} is empty", set = name),
-                    &sym.record,
-                ));
-            }
+            // no members is the empty set, a binding (Language.md 8.18, B0.1); nothing given is E001
             let mut seen = HashSet::new();
             for m in members {
                 if !seen.insert(m) {
@@ -808,11 +802,16 @@ impl<'a> ModelView<'a> {
             .iter()
             .filter(|(n, _)| !sets.contains_key(*n) && !tuples.contains_key(*n))
         {
-            // `J: []` from JSON is an empty list, read as numbers: for a set it is an empty set
+            // `J: []` from JSON is an empty list, read as numbers: for a set it is the empty set (B0.1); a tuple set
+            // without tuples is not taken yet (8.10)
             if value.numel() == 0
                 && let Some(sym) = self.symbols.get(name)
                 && matches!(sym.kind, SymbolKind::Set | SymbolKind::Tuples)
             {
+                if sym.kind == SymbolKind::Set {
+                    self.sets.insert(name.clone(), Vec::new());
+                    continue;
+                }
                 return Err(MathError::coded(
                     "E002",
                     text!("set ${set} is empty", set = name),
@@ -1214,7 +1213,14 @@ impl<'a> ModelView<'a> {
             })
             .collect();
         if members.is_empty() {
-            return None;
+            // `let J = ∅`: a group of the set's type with no member is the set declared empty; no group is a set
+            // whose members are still to come (Language.md 8.18, B0.1)
+            let declared_empty = records(self.ir, "moqui.basic.Enumeration").any(|(g, a)| {
+                a.get("enumTypeId").map(String::as_str) == Some("EnumGroup")
+                    && a.get("relatedEnumTypeId") == Some(&type_id)
+                    && !records(self.ir, "moqui.basic.EnumGroupMember").any(|(_, m)| m.get("enumGroupEnumId") == Some(g))
+            });
+            return declared_empty.then(Vec::new);
         }
         members.sort();
         Some(members.into_iter().map(|(_, m)| m).collect())
@@ -1252,6 +1258,14 @@ impl<'a> ModelView<'a> {
         let sets = self.axis_sets(id);
         if let ([g], [w], [Some(set)]) = (given, want, sets.as_slice()) {
             let members = self.set_members(set).unwrap_or_default();
+            if members.is_empty() {
+                // the empty set (Language.md 8.18): no list of members to show
+                return MathError::coded(
+                    "E003",
+                    text!("${name} has ${given} values but ${set} is empty", name, given = g, set = self.set_name(set)),
+                    id,
+                );
+            }
             return MathError::coded(
                 "E003",
                 text!(
@@ -1612,11 +1626,7 @@ impl<'a> ModelView<'a> {
                                 return self.tuple_positions(set).map(|t| t.len());
                             }
                             return match self.set_members(set) {
-                                Some(m) if m.is_empty() => Err(MathError::coded(
-                                    "E002",
-                                    text!("set ${set} is empty", set = self.set_name(set)),
-                                    &self.set_type(set),
-                                )),
+                                // an axis over the empty set has size 0 (B0.1)
                                 Some(m) => Ok(m.len()),
                                 None => Err(self.no_members(set)),
                             };

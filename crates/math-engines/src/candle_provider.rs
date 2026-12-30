@@ -2667,10 +2667,11 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                 match self.param_f64(&ops, "ReductionDim")? {
                     Some(d) => {
                         let dim = self.one_based_dim(x.rank(), d as i64, id)?;
-                        if keep { truth.max_keepdim(dim) } else { truth.max(dim) }.map_err(|e| ce(e, id))
+                        // A count of the true entries capped at 1, not a max: over an empty axis it is 0, false, where Candle's max refuses.
+                        if keep { truth.sum_keepdim(dim) } else { truth.sum(dim) }.and_then(|c| c.clamp(0.0, 1.0)).map_err(|e| ce(e, id))
                     }
-                    None if keep => truth.max_all().and_then(|v| v.reshape(vec![1; x.rank()])).map_err(|e| ce(e, id)),
-                    None => truth.max_all().map_err(|e| ce(e, id)),
+                    None if keep => truth.sum_all().and_then(|c| c.clamp(0.0, 1.0)).and_then(|v| v.reshape(vec![1; x.rank()])).map_err(|e| ce(e, id)),
+                    None => truth.sum_all().and_then(|c| c.clamp(0.0, 1.0)).map_err(|e| ce(e, id)),
                 }
             }
             "TtTensorTopK" => {

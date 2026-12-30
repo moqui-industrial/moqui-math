@@ -63,6 +63,7 @@ pub enum TokenKind {
     NotElem,    // ∉ / notin
     Subset,     // ⊆ (`subset` is read in `let` only)
     Forall,     // ∀ / forall
+    Exists,     // ∃ / exists (∃! is ∃ then `!`, Language.md 8.18)
     Sum,        // Σ / sum
     Prod,       // Π / prod
     Integral,   // ∫ / integral
@@ -433,6 +434,11 @@ impl<'a> Lexer<'a> {
                     self.advance();
                     self.emit(TokenKind::Forall, sp);
                 }
+                '∃' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Exists, sp);
+                }
                 'Σ' | '∑' => {
                     let sp = self.span();
                     self.advance();
@@ -706,6 +712,13 @@ impl<'a> Lexer<'a> {
                     let sp = self.span();
                     self.advance();
                     self.emit(TokenKind::Not, sp);
+                }
+                // ∅ is the set literal with no members, `{}` (Language.md 8.18): wherever a set literal goes
+                '∅' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::LBrace, sp);
+                    self.emit(TokenKind::RBrace, sp);
                 }
                 '²' | '³' | '⁰' | '¹' | '⁴'..='⁹' => {
                     // Superscript exponent after an expression: emit Caret + Number; a run of digits is one
@@ -1189,6 +1202,7 @@ impl<'a> Lexer<'a> {
             "and" => TokenKind::And,
             "not" => TokenKind::Not,
             "forall" => TokenKind::Forall,
+            "exists" => TokenKind::Exists,
             // `sum(x)`, `prod(x)` are the reductions (Language.md 8.4, 2-bis c), `sum_{j∈J}` the operator
             "sum" | "prod" if self.peek() == Some('(') => TokenKind::Ident(raw.clone()),
             "sum" => TokenKind::Sum,
