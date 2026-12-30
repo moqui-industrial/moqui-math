@@ -565,6 +565,7 @@ ordinary moqui-device use need neither ONNX Runtime nor Mantle. See
 - [`moqui-math-worker` Architecture](docs/Worker.md)
 - [Algorithms on graphs](docs/Graphs.md)
 - [Calculus on sampled functions](docs/SampledFunctions.md)
+- [Boolean buffer contract: the persistent form of sets and boolean matrices](docs/BooleanBufferContract.md)
 - [Verification: each requirement, its test and its result](docs/Verification.md)
 - Plans for neural architectures: [Hugging Face guide](docs/HuggingFace.md), [plan](docs/HuggingFacePlan.md), [higher-order composition](docs/HigherOrderPlan.md), [reuse of Candle's models](docs/CandleReusePlan.md) and [its inventory](docs/CandleModels.md)
 

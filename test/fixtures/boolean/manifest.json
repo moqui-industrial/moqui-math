@@ -1,0 +1,164 @@
+{
+  "format": "moqui-math-boolean-bitmap",
+  "contract": "docs/BooleanBufferContract.md",
+  "buffers": {
+    "empty": {
+      "version": 1,
+      "shape": [
+        0
+      ],
+      "layout": "row-major",
+      "bitOrder": "lsb0",
+      "rowStrideBytes": 0,
+      "encoding": "packed",
+      "axes": [
+        {
+          "size": 0
+        }
+      ],
+      "payloadChecksum": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "file": "empty.bin"
+    },
+    "vector-8": {
+      "version": 1,
+      "shape": [
+        8
+      ],
+      "layout": "row-major",
+      "bitOrder": "lsb0",
+      "rowStrideBytes": 1,
+      "encoding": "packed",
+      "axes": [
+        {
+          "size": 8
+        }
+      ],
+      "payloadChecksum": "sha256:08f271887ce94707da822d5263bae19d5519cb3614e0daedc4c7ce5dab7473f1",
+      "file": "vector-8.bin"
+    },
+    "vector-9": {
+      "version": 1,
+      "shape": [
+        9
+      ],
+      "layout": "row-major",
+      "bitOrder": "lsb0",
+      "rowStrideBytes": 2,
+      "encoding": "packed",
+      "axes": [
+        {
+          "size": 9
+        }
+      ],
+      "payloadChecksum": "sha256:8ec051a8bbae1cb1d97e69d216cf92a4853f499f457b716aa72dfb5595f933dc",
+      "file": "vector-9.bin"
+    },
+    "vector-65": {
+      "version": 1,
+      "shape": [
+        65
+      ],
+      "layout": "row-major",
+      "bitOrder": "lsb0",
+      "rowStrideBytes": 9,
+      "encoding": "packed",
+      "axes": [
+        {
+          "size": 65
+        }
+      ],
+      "payloadChecksum": "sha256:907955e13e44bac91fe0b475f5db19eac0249d7c495c2b039472fac2566526d9",
+      "file": "vector-65.bin"
+    },
+    "matrix-3x5": {
+      "version": 1,
+      "shape": [
+        3,
+        5
+      ],
+      "layout": "row-major",
+      "bitOrder": "lsb0",
+      "rowStrideBytes": 1,
+      "encoding": "packed",
+      "axes": [
+        {
+          "size": 3
+        },
+        {
+          "size": 5
+        }
+      ],
+      "payloadChecksum": "sha256:920afbf544ebf96c0d1d4555a6b4e164bc6d21e98a954da392e9bc6c9247be3c",
+      "file": "matrix-3x5.bin"
+    },
+    "matrix-4x4": {
+      "version": 1,
+      "shape": [
+        4,
+        4
+      ],
+      "layout": "row-major",
+      "bitOrder": "lsb0",
+      "rowStrideBytes": 1,
+      "encoding": "packed",
+      "axes": [
+        {
+          "size": 4
+        },
+        {
+          "size": 4
+        }
+      ],
+      "payloadChecksum": "sha256:4e225601a48925147f919aceac44e7adae64f8e5fbab35d1ae0b189a6047459d",
+      "file": "matrix-4x4.bin"
+    },
+    "matrix-5x139": {
+      "version": 1,
+      "shape": [
+        5,
+        139
+      ],
+      "layout": "row-major",
+      "bitOrder": "lsb0",
+      "rowStrideBytes": 18,
+      "encoding": "packed",
+      "axes": [
+        {
+          "size": 5,
+          "memberDigest": "sha256:71b24f7ad9676cc2f5d9937fbf617b703a111b0be6ef240553f5e84e6085197a"
+        },
+        {
+          "size": 139,
+          "memberDigest": "sha256:4693613b23c013c0f7dfb70a5eb778fe74b85e8edc5adfd3d0ce9333c8db409e"
+        }
+      ],
+      "payloadChecksum": "sha256:324d65238a7120f96c5ac06d1452c60a9ebed085522f9b957b2aeff17da28de0",
+      "file": "matrix-5x139.bin"
+    },
+    "tensor-2x3x5": {
+      "version": 1,
+      "shape": [
+        2,
+        3,
+        5
+      ],
+      "layout": "row-major",
+      "bitOrder": "lsb0",
+      "rowStrideBytes": 1,
+      "encoding": "packed",
+      "axes": [
+        {
+          "size": 2
+        },
+        {
+          "size": 3
+        },
+        {
+          "size": 5
+        }
+      ],
+      "payloadChecksum": "sha256:cf49d2e492bfc460faab32ce041ed5df7ed5678e2446c9d080c20dd6c55d756a",
+      "file": "tensor-2x3x5.bin"
+    }
+  }
+}

@@ -1600,3 +1600,16 @@ framework crates 0.165.1, quickjs-oxide 590e6d9), nothing else.
 | moqui-device | features 65: 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored | FAIL (2 known) |
 | Runners | exit code 1: the demo data of mr-home (`homePhotos` adapter not registered) and mr-boss (ECA `CallLinkAtHome`), visible now that AccountPolicy.js loads | external, reported |
 | Italian messages | the new ones in mr-l10n; untranslated back to the baseline of 20 | PASS |
+
+## BM5 draft 1: the boolean buffer contract
+
+Proposed to mantle-compliance (CB1, CB3) before the engine work, so that both components read the same bytes.
+[BooleanBufferContract.md](BooleanBufferContract.md): any rank, the last axis packed LSB0, rows byte-aligned, padding
+zero, a JSON manifest with the shape, each axis's member digest and the payload's SHA-256, eight checks with codes
+BB001–BB008 in a fixed order. Fixtures written once and frozen in `test/fixtures/boolean/`.
+
+| Check | Test | Result |
+|---|---|---|
+| 8 fixtures (∅, vectors of 8, 9, 65, matrices 3×5, 4×4, 5×139 with members, two planes 2×3×5): bytes, rows and checksums of `expected.json`; `4D` and `15 06 1F` as in the orchestrator's text | `boolean_contract.rs` (Rust decoder), `MathBooleanContract.spec.js` (the server's JavaScript, another decoder) | PASS, 2 + 2 |
+| 13 invalid cases refused with their codes in both: version, rank 0, negative, fractional size, stride, product past 2^53, past the reader's limit, truncated, a byte too many, padding bit, checksum, members of another revision, bit order | same | PASS |
+| BM17–BM21 at the level of the contract; the engines' codec comes with BM2 and BM5 | register | PARTIAL |
