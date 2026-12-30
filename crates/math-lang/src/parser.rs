@@ -2350,6 +2350,15 @@ impl<'a> Parser<'a> {
                     };
                     continue;
                 }
+                TokenKind::Closure | TokenKind::ReflexiveClosure => {
+                    let op = match self.peek().kind {
+                        TokenKind::Closure => PostfixOp::Closure,
+                        _ => PostfixOp::ReflexiveClosure,
+                    };
+                    let sp = self.advance().span;
+                    lhs = ExprAst::Postfix { op, expr: Box::new(lhs), span: sp };
+                    continue;
+                }
                 TokenKind::PseudoInv => {
                     let sp = self.advance().span;
                     lhs = ExprAst::Postfix {

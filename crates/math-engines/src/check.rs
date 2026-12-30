@@ -257,6 +257,9 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
             (&[SINGLE], &[])
         }
         "TtTensorWhere" => (&[CONDITION, LEFT, RIGHT], &[]),
+        // the boolean semiring (Language.md 8.19)
+        "TtRelationProduct" => (&[LEFT, RIGHT], &[]),
+        "TtRelationClosure" | "TtRelationReflexiveClosure" => (&[SINGLE], &[]),
         "TtTensorSum"
         | "TtTensorReLu"
         | "TtTensorGelu"

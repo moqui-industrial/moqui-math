@@ -203,6 +203,9 @@ pub const OPERATIONS: &[&str] = &[
     "TtGatedDeltaNet",
     "TtTensorLogSoftmax",
     "TtMatrixProduct",
+    "TtRelationProduct",
+    "TtRelationClosure",
+    "TtRelationReflexiveClosure",
     "TtVectorDot",
     "TtTensorElement",
     "TtMatrixTranspose",
@@ -2587,6 +2590,64 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                     .map_err(|e| ce(e, id))?;
                     a.sub(&b.mul(&q).map_err(|e| ce(e, id))?).map_err(|e| ce(e, id))
                 }
+            }
+            // the boolean semiring (Language.md 8.19): the product of the numbers 0 and 1 compared with 0
+            "TtRelationProduct" => {
+                let a = self.operand(&need(left.clone(), "TotLeft")?)?;
+                let b = self.operand(&need(right.clone(), "TotRight")?)?;
+                let dtype = self.dtype;
+                let truth = |t: &Tensor| t.ne(&t.zeros_like()?)?.to_dtype(dtype);
+                let (a, b) = (truth(&a).map_err(|e| ce(e, id))?, truth(&b).map_err(|e| ce(e, id))?);
+                let counts = match (a.rank(), b.rank()) {
+                    (2, 1) => b.unsqueeze(1).and_then(|b2| a.matmul(&b2)).and_then(|r| r.squeeze(1)),
+                    (1, 2) => a.unsqueeze(0).and_then(|a2| a2.matmul(&b)).and_then(|r| r.squeeze(0)),
+                    (2, 2) => a.matmul(&b),
+                    (ra, rb) => {
+                        return Err(MathError::coded(
+                            "E013",
+                            text!(
+                                "Transformation ${id} (${operation}): the product of relations takes a vector and a matrix or two matrices, not ranks ${left} and ${right}",
+                                id,
+                                operation = ty,
+                                left = ra,
+                                right = rb
+                            ),
+                            id,
+                        ));
+                    }
+                };
+                counts.and_then(|c| truth(&c)).map_err(|e| ce(e, id))
+            }
+            // R⁺ by squaring: after k steps C holds the paths of 1 to 2ᵏ steps, so ⌈log₂ n⌉ steps reach every path
+            "TtRelationClosure" | "TtRelationReflexiveClosure" => {
+                let a = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let dtype = self.dtype;
+                let truth = |t: &Tensor| t.ne(&t.zeros_like()?)?.to_dtype(dtype);
+                let n = match a.dims() {
+                    [r, c] if r == c => *r,
+                    d => {
+                        return Err(MathError::coded(
+                            "E013",
+                            text!(
+                                "Transformation ${id} (${operation}): a closure takes a square relation, not shape ${shape}",
+                                id,
+                                operation = ty,
+                                shape = format!("{d:?}")
+                            ),
+                            id,
+                        ));
+                    }
+                };
+                let mut c = truth(&a).map_err(|e| ce(e, id))?;
+                let steps = if n <= 1 { 0 } else { usize::BITS - (n - 1).leading_zeros() };
+                for _ in 0..steps {
+                    c = c.matmul(&c).and_then(|cc| c.add(&cc)).and_then(|t| truth(&t)).map_err(|e| ce(e, id))?;
+                }
+                if ty == "TtRelationReflexiveClosure" {
+                    let eye = Tensor::eye(n, self.dtype, self.device).map_err(|e| ce(e, id))?;
+                    c = c.maximum(&eye).map_err(|e| ce(e, id))?;
+                }
+                Ok(c)
             }
             "TtTensorLogicalAnd" | "TtTensorLogicalOr" | "TtTensorLogicalXor" => {
                 let (a, b) = self.broadcast_pair(&need(left.clone(), "TotLeft")?, &need(right.clone(), "TotRight")?, id)?;

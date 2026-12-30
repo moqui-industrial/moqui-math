@@ -71,7 +71,7 @@ Canonical formatting uses Unicode; the lexer always accepts these ASCII equivale
 | `≔` | `:=` | `∈` | `in` |
 | `∀` | `forall` | `≤`, `≥`, `≠` | `<=`, `>=`, `!=` |
 | `Σ`, `Π` | `sum`, `prod` | `ℝ`, `ℝ₊`, `ℤ`, `ℕ`, `𝔹`, `ℂ` | `R`, `R+`, `Z`, `N`, `B` (also `Real`, `Int`, `Nat`, `Bool`), `Complex` |
-| `×` | `x` (in `shape` and `set_expr`) | `ᵀ`, `⁻¹`, `†` | `'` or `^T` (not after a number set: `ℤ^T` is ℤ over the set `T`), `^-1`, `^+` |
+| `×` | `x` (in `shape` and `set_expr`) | `ᵀ`, `⁻¹`, `†`, `⁺` | `'` or `^T` (not after a number set: `ℤ^T` is ℤ over the set `T`), `^-1`, `^+`, `^{+}` (8.19) |
 | `Aᴴ` | `adjoint(A)` | `ⅈ` | `im` |
 | `‖x‖` | `norm(x)` | `⊗`, `⊙`, `·` | `outer`, `hadamard`, `dot` |
 | `←` | `<-` | `ẋ`, `ẍ` | `dot(x)`, `ddot(x)` |
@@ -257,7 +257,7 @@ From lowest to highest precedence:
 6. Multiplicative (`x W` juxtaposition = matrix/scalar product, `·`, `⊗`, `⊙`, `*`, `/`, `\` left division) — left-associative
 7. Unary negation (`−`) — prefix
 8. Exponentiation & superscripts (`^`) — right-associative
-9. Postfix (`ᵀ`, `⁻¹`, `†`, `!`)
+9. Postfix (`ᵀ`, `⁻¹`, `†`, `!`, `⁺` and `*` of a relation, 8.19)
 10. Call, subscript, and indexing (`f(...)`, `A[i, j]`)
 
 ---
@@ -364,7 +364,7 @@ From lowest to highest precedence:
 | `M027` | A bound of a tensor slice (`x[:, :, a:b]`) that is not a whole number known in the definition |
 | `M028` | A `.safetensors` file loaded without the name of its tensor (`W ← "model.safetensors"["name"]`), or a tensor name after a file that is not `.safetensors` |
 | `M029` | A setting of `with` that is not an engine setting (a `ParameterDef` of class `PcEngine` or under it), that belongs to another engine than the one of the model's method, that is given twice, that is not a number for a numeric setting, not a whole number for an integer one, or outside its `minValue`/`maxValue`, or that is not one of the choices of a `PtEnumeration` setting |
-| `M030` | A boolean where a number is wanted (`x · (x > 0)`, `exp(m)`, `where` with a boolean on one side and a number on the other) or a number where a boolean is wanted (`where(x, a, b)`, `¬x` inside an expression, `logical_and(x, y)`): a boolean is a type of its own (2-bis b); `𝟙(m)` makes a number of it, `x ≠ 0` a boolean of a number |
+| `M030` | A boolean where a number is wanted (`x · (x > 0)`, `exp(m)`, `where` with a boolean on one side and a number on the other) or a number where a boolean is wanted (`where(x, a, b)`, `¬x` inside an expression, `logical_and(x, y)`): a boolean is a type of its own (2-bis b); `𝟙(m)` makes a number of it, `x ≠ 0` a boolean of a number. Also `A⁺` or `A*` of a matrix that is not a square relation in 𝔹, and `R⁻¹` of a relation (8.19) |
 | `M031` | A number's unit is also a symbol of the definition (`b ≔ 2 A` with `A` declared): it could be the unit or the product; write `2 · A` for the product, or rename the symbol |
 | `M032` | A tuple set used against its declaration (8.10): a tuple of another length than its sets, `∀ i ∈ E` with one index, data over it read at another tuple than the one bound (`x_{ji}` under `(i, j) ∈ E`), an index after the `:` of `Σ_{j : (i, j) ∈ E}` that nothing outside binds, data over two tuple sets with an index in common in one product, or a relation under `∀ (i, j) ∈ E` that does not compare elements |
 | `M033` | A declared function, or a derivative, used against its declaration (8.11): a function given another number of arguments than its variables, `df/dx` where `d` is also a declared symbol, the derivative of what is not a declared function or with respect to what is not one of its variables, of an order above 170, or `f'` without its point |
@@ -2722,6 +2722,60 @@ part with the paper form, the `.math`, the records, the AST and the expected val
 PostgreSQL and run again from the model id alone. Set operations between subsets of two different carriers, a set
 of sets, and a quantifier over a set that is not finite (ℝ, ℤ) are not in this version: the first two are
 refused with the reading to write the carrier, the third is a statement for a prover, not a computation.
+
+### 8.19 Relations: the boolean product and the closures (BM3, decided 30 Dec 2026)
+
+A relation R ⊆ A × B is its matrix in 𝔹, `let R ∈ 𝔹^{A×B}`: R_{a,b} true when a is in relation with b. Three
+operations of the boolean semiring (∨, ∧) are written as in a book on relations and graphs; the representation as
+bits is the engine's (8.18, item 1, B0.7).
+
+**The product follows the declared type.** `R · S`, or `R S`, of two operands in 𝔹 is the product of the boolean
+semiring, the composition of the relations:
+
+  (R · S)_{a,c} = ⋁_{k ∈ K} R_{a,k} ∧ S_{k,c},   R ∈ 𝔹^{A×K}, S ∈ 𝔹^{K×C},   R · S ∈ 𝔹^{A×C}
+
+(first R, then S, as a path a → k → c). The semiring is chosen by the declaration, never by the values: a product
+with an operand in ℝ, ℤ or ℕ stays the product of numbers (`TtMatrixProduct`), where a 𝔹 datum counts as 0 or 1
+(8.4, booleans), so `M · W` with `M ∈ 𝔹^{A×K}` and `W ∈ ℝ^{K×C}` sums the rows of W that M selects, as before. An
+operand in 𝔹 is a 𝔹 datum (`let R ∈ 𝔹^{A×B}`) or a boolean the formula computes: a relation (`A > 0`), a logical
+operation, a product of relations, a closure, a subset computed with `≔` (8.18, B2). The unknowns of `min`, `max`
+and `find` stay numbers (8.4): a product of two 𝔹 unknowns is the product of numbers. A vector in 𝔹 is a subset:
+`v · R`, with v written as a row (`vᵀ R`), is the image of v, {b | ∃ a: v_a ∧ R_{a,b}}, and `R v` the set of the a
+that reach v. `R²` of a square relation is `R R`, the pairs joined by a path of two steps, and `Rⁿ` by n steps;
+`R⁰` is the identity. `R⁻¹` of a relation is refused: the converse is `Rᵀ`. `⊙` stays the product of the elements
+(`R ⊙ S` is R ∧ S element by element).
+
+**The closures.** For R ∈ 𝔹^{V×V}, a square relation over one set:
+
+  R⁺ = R ∨ R² ∨ ⋯ ∨ R^{|V|}   (transitive closure: a path of one step or more)
+  R* = I ∨ R⁺                  (reflexive and transitive closure: a path of zero steps or more)
+
+`R⁺` and `R*` are written after the operand, as `ᵀ`, and bind as tight: `(R S)⁺`, `Rᵀ*`. In an ASCII file they are
+`R^{+}` and `R*` (`R^+` stays the pseudoinverse, 2.4). The `*` of the closure follows its operand with no space and
+is followed by the end of the line, `)`, `]`, `}`, `,`, `;`, or a space and no operand: `Q ≔ R*`, `(R*)ᵀ`; `a*b` and
+`a * b` stay products. On a matrix that is not a square relation in 𝔹, `A⁺` and `A*` are `M030`, with the reading:
+the pseudoinverse is `A†`. Over V = ∅ the closures are the empty relation; with |V| = 1, R⁺ = R and R* = [1].
+
+**Records.** `R · S` is `TtRelationProduct` (`TotLeft`, `TotRight`), `R⁺` is `TtRelationClosure` and `R*` is
+`TtRelationReflexiveClosure` (`TotSingle`), three values of `TransformationType` in the seed (`TtBinaryNonLin`,
+`TtUnaryNonLin`): no entity, no field. The result is a boolean `Tensor` (`DtBool`) over the axes of the product or
+of the operand. Read back from the records without the source, the type of the transformation says the semiring.
+
+**Reachability.** The set reached from X ⊆ V is written with the comprehension, `{y ∈ V | ∃ x ∈ X: R*_{x,y}}`;
+the engine may compute it by frontiers. The quantifier with a second bound variable inside a comprehension is B3:
+until then the image of X is `χ_Xᵀ R*`, with X a subset computed with `≔` (8.18, B2).
+
+**Engines.** Reference and Faer compute the three operations with the kernel (rows of 64-bit words: the product by
+rows, R⁺ by Warshall on packed rows, docs/BooleanAlgebra.md); Candle with its tensors (the product of numbers
+compared with 0; R⁺ by squaring, C ← C ∨ C · C, ⌈log₂ |V|⌉ times: after k steps C holds the paths of 1 to 2ᵏ
+steps, and no value is read back to the host). An engine
+that does not compute them refuses the model at the check, as for any type it does not know.
+
+**Examples (expected values).** With V = {1, 2, 3, 4} and the edges 1 → 2, 2 → 3, 4 → 4: R² has 1 → 3 and 4 → 4;
+R⁺ has 1 → 2, 1 → 3, 2 → 3, 4 → 4; R* has those and 1 → 1, 2 → 2, 3 → 3. With the products P = {plc, contactor,
+supply}, the hooks H = {safety, ethernet, power} and the rules {r1, r2, r3, r4}, B ∈ 𝔹^{P×H} with plc → safety,
+ethernet; contactor → safety, power; supply → power, and C ∈ 𝔹^{H×R} with safety → r1, r2; ethernet → r2, r3;
+power → r4: B · C gives plc → r1, r2, r3; contactor → r1, r2, r4; supply → r4.
 
 ## 9. Performance
 

@@ -1113,6 +1113,39 @@ model m_frames ≔ FrameOps
             .filter_map(|a| a.get("transformationTypeEnumId").cloned()),
     );
 
+    // the boolean semiring (Language.md 8.19): edges 1 → 2, 2 → 3 on {1, 2, 3}
+    let relations = r#"definition RelOps : LinearAlgebra
+  let V = {1, 2, 3}
+  let R ∈ 𝔹^{V×V}
+  D ≔ R²
+  P ≔ R⁺
+  Q ≔ R*
+
+model m_relations ≔ RelOps
+"#;
+    let (ir_rel, plan_rel) = compile_math(relations, Some("m_relations"));
+    let mut rel_inputs = Inputs::default();
+    rel_inputs
+        .tensors
+        .insert("R".into(), TensorData::new(vec![3, 3], vec![0., 1., 0., 0., 0., 1., 0., 0., 0.]).unwrap());
+    let out_rel = CandleProvider::default()
+        .compile(&ir_rel, &plan_rel)
+        .unwrap()
+        .execute(&rel_inputs, &RunBudget::new(30, 1 << 24))
+        .unwrap();
+    for (name, want) in [
+        ("D", vec![0., 0., 1., 0., 0., 0., 0., 0., 0.]),
+        ("P", vec![0., 1., 1., 0., 0., 1., 0., 0., 0.]),
+        ("Q", vec![1., 1., 1., 0., 1., 1., 0., 0., 1.]),
+    ] {
+        assert_eq!(out_rel.tensors[name].data, want, "{name}");
+    }
+    executed.extend(
+        ir_rel.entities["moqui.math.Transformation"]
+            .values()
+            .filter_map(|a| a.get("transformationTypeEnumId").cloned()),
+    );
+
     // the operations that read values on the host are the table that the check before a run on an accelerator
     // reads (G0.3): none missing from it, none listed that no test sees reading
     let host: BTreeSet<String> = math_engines::candle_host::take_recorded().into_iter().map(|r| r.kind).collect();

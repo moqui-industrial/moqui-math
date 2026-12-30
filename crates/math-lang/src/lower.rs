@@ -4597,8 +4597,39 @@ impl<'a> Lowerer<'a> {
                 };
                 self.op(id, parent, t, vec![("TotSingle", Arg::Expr(expr))])
             }
+            ExprAst::Postfix { op: op @ (PostfixOp::Closure | PostfixOp::ReflexiveClosure), expr, .. } => {
+                if !(self.is_bool_relation(expr) && self.is_square(expr)) {
+                    self.error(
+                        codes::BOOLEAN_TYPE,
+                        text!(
+                            "`${closure}` is the closure of a square relation in 𝔹 (`let R ∈ 𝔹^{V×V}`); `${operand}` is not one, and the pseudoinverse of a matrix is `${pinv}`",
+                            closure = print_expr(e),
+                            operand = print_expr(expr),
+                            pinv = format!("{}†", print_at(expr, 8))
+                        ),
+                    );
+                    return (Val::lit(0.0), None);
+                }
+                let t = match op {
+                    PostfixOp::Closure => "TtRelationClosure",
+                    _ => "TtRelationReflexiveClosure",
+                };
+                self.op(id, parent, t, vec![("TotSingle", Arg::Expr(expr))])
+            }
+            ExprAst::Postfix { op: PostfixOp::Inverse, expr, .. } if self.is_bool_relation(expr) => {
+                self.error(
+                    codes::BOOLEAN_TYPE,
+                    text!(
+                        "`${inverse}`: a relation in 𝔹 has no inverse; its converse is `${converse}`",
+                        inverse = print_expr(e),
+                        converse = format!("{}ᵀ", print_at(expr, 8))
+                    ),
+                );
+                (Val::lit(0.0), None)
+            }
             ExprAst::Postfix { op, expr, .. } => {
                 let t = match op {
+                    PostfixOp::Closure | PostfixOp::ReflexiveClosure => unreachable!("lowered above"),
                     PostfixOp::Transpose => "TtMatrixTranspose",
                     PostfixOp::Adjoint => "TtMatrixAdjoint",
                     PostfixOp::Inverse => "TtMatrixInverse",
@@ -4902,6 +4933,11 @@ impl<'a> Lowerer<'a> {
             BinOp::Dot if !self.axes_of(whole).is_empty() => {
                 let args = self.pair(left, right);
                 self.op(id, parent, "TtTensorMul", args)
+            }
+            // `R · S` of two relations in 𝔹 is their composition (Language.md 8.19)
+            BinOp::Dot if self.mul_type(left, right) == "TtRelationProduct" => {
+                let args = self.pair(left, right);
+                self.op(id, parent, "TtRelationProduct", args)
             }
             BinOp::Dot => self.op(
                 id,
@@ -5217,8 +5253,31 @@ impl<'a> Lowerer<'a> {
             "TtTensorMul"
         } else if l == 1 && r == 1 && !self.is_row(left) && self.is_row(right) {
             "TtTensorOuter"
+        } else if (l, r) != (1, 1) && self.is_bool_relation(left) && self.is_bool_relation(right) {
+            // the semiring is the declared type's (Language.md 8.19)
+            "TtRelationProduct"
         } else {
             "TtMatrixProduct"
+        }
+    }
+
+    /// Whether `e` is a relation or a subset in 𝔹, an operand of the boolean product (Language.md 8.19): a 𝔹 datum
+    /// that is not an unknown, or a boolean the formula computes; a vector or a matrix, with no index.
+    fn is_bool_relation(&self, e: &ExprAst) -> bool {
+        if !matches!(self.shape_of(e).len(), 1 | 2) || !self.axes_of(e).is_empty() {
+            return false;
+        }
+        match e {
+            ExprAst::Ident { name, .. } => {
+                self.is_bool_expr(e)
+                    || self.d().syms.get(name).is_some_and(|s| {
+                        matches!(s.elem, Elem::Bool)
+                            && matches!(s.kind, Kind::Vector | Kind::Matrix | Kind::Tensor)
+                            && !self.d().unknowns.contains(name)
+                    })
+            }
+            ExprAst::Postfix { op: PostfixOp::Transpose, expr, .. } => self.is_bool_relation(expr),
+            _ => self.is_bool_expr(e),
         }
     }
 
@@ -7977,11 +8036,22 @@ impl<'a> Lowerer<'a> {
             return f.trans.is_some_and(|t| self.bools.contains(&t));
         }
         match e {
+            // a product of relations and a power of one are relations (Language.md 8.19)
+            ExprAst::Binary { op: BinOp::Mul | BinOp::Dot, left, right, .. }
+                if self.mul_type(left, right) == "TtRelationProduct" =>
+            {
+                true
+            }
+            ExprAst::Binary { op: BinOp::Pow, left, .. } if self.is_bool_relation(left) && self.is_square(left) => true,
             ExprAst::Binary { op, .. } => {
                 (is_relation(*op) && !matches!(op, BinOp::PsdGe | BinOp::PsdLe | BinOp::In | BinOp::NotIn))
                     || matches!(op, BinOp::And | BinOp::Or)
             }
             ExprAst::Unary { op: UnOp::Not, .. } => true,
+            ExprAst::Postfix { op: PostfixOp::Closure | PostfixOp::ReflexiveClosure, .. } => true,
+            ExprAst::Postfix { op: PostfixOp::Transpose, expr, .. } => {
+                matches!(self.shape_of(expr).len(), 1 | 2) && self.is_bool_expr(expr)
+            }
             ExprAst::Ident { name, .. } => self.d().syms.get(name).and_then(|s| s.trans.as_ref()).is_some_and(|t| self.bools.contains(t)),
             ExprAst::Call { callee, data_args, .. } => {
                 let Some(info) = self.vocab.transformation(callee) else {
@@ -8127,11 +8197,13 @@ impl<'a> Lowerer<'a> {
                 false
             }
             // the same elements on other axes keep their type
-            "TtTensorPermute" | "TtTensorUnsqueeze" | "TtTupleSelect" | "TtFunctionValue" => {
+            "TtTensorPermute" | "TtTensorUnsqueeze" | "TtTupleSelect" | "TtFunctionValue" | "TtMatrixTranspose" => {
                 types.first().is_some_and(|(_, b)| *b)
             }
             // the positions of the elements that are not 0, or true (2-bis d)
             "TtTensorNonzero" => false,
+            // relations and subsets in 𝔹: booleans of the formula or 𝔹 data (Language.md 8.19)
+            "TtRelationProduct" | "TtRelationClosure" | "TtRelationReflexiveClosure" => true,
             "TtTensorAny" => {
                 let (single, _): (Vec<_>, Vec<_>) = types.iter().partition(|(r, _)| *r == "TotSingle");
                 booleans(self, &single);
@@ -8149,11 +8221,12 @@ impl<'a> Lowerer<'a> {
     fn result_shape(&self, ttype: &str, vals: &[(&str, Val)]) -> Vec<Dim> {
         let first = vals.first().map(|(_, v)| v.shape.clone()).unwrap_or_default();
         match ttype {
-            "TtMatrixProduct" => {
+            "TtMatrixProduct" | "TtRelationProduct" => {
                 let l = &vals[0].1.shape;
                 let r = &vals[1].1.shape;
                 matmul_shape(l, r)
             }
+            "TtRelationClosure" | "TtRelationReflexiveClosure" => first,
             "TtTensorAdd" | "TtTensorSub" | "TtTensorMul" | "TtTensorDiv" => {
                 broadcast(&vals[0].1.shape, &vals[1].1.shape)
             }
@@ -12578,6 +12651,8 @@ pub fn print_expr(e: &ExprAst) -> String {
                 PostfixOp::Inverse => "⁻¹",
                 PostfixOp::PseudoInv => "†",
                 PostfixOp::Factorial => "!",
+                PostfixOp::Closure => "⁺",
+                PostfixOp::ReflexiveClosure => "*",
             };
             format!("{}{mark}", print_at(expr, 8))
         }

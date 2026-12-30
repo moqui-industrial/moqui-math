@@ -557,6 +557,10 @@ pub enum PostfixOp {
     Inverse,
     PseudoInv,
     Factorial,
+    /// `R⁺`, the transitive closure of a relation in 𝔹 (Language.md 8.19).
+    Closure,
+    /// `R*`, the reflexive and transitive closure (Language.md 8.19).
+    ReflexiveClosure,
 }
 
 impl ExprAst {

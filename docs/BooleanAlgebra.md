@@ -140,13 +140,20 @@ The values are the same as before, on every engine; `tests/packed_logic.rs` chec
 of 1 to 1000 elements against their definition and against Candle, and fails when the packed path computes otherwise.
 Candle keeps its booleans as numbers on its device.
 
+**Relations in the language (Language.md 8.19).** `R · S` of two operands in 𝔹 is `TtRelationProduct`, `R⁺` is
+`TtRelationClosure` and `R*` is `TtRelationReflexiveClosure`; the semiring is the declared type's, so a number on
+either side keeps `TtMatrixProduct`. The evaluator computes the three always packed, with `Relation::product`,
+`closure` (Warshall on packed rows) and `star`; a vector is one row on the left and one column on the right. Candle
+computes them on its tensors: the product of 0 and 1 compared with 0, and R⁺ by ⌈log₂ n⌉ squarings, with no value
+read back to the host. `tests/relations.rs` checks the product, R², the image and preimage of a subset, R⁺, R*
+and `(R*)ᵀ · R` on random relations of 1 to 130 members and three densities against their definitions (paths by
+breadth-first search), and the examples of 8.19, on Reference, Faer and Candle.
+
 ## 7. Not yet done
 
 - **Comparisons and quantifiers.** `TtTensorGt` and the other comparisons still give numbers, packed at the first
   logical operation; the quantifiers over finite sets (`TtForAll`, the counts of ∃!) and `TpSubset` follow the
   operations the compiler writes for them, packed where those are logical operations.
-- **The boolean product in the language.** `.math` has no operator for R ⊙ S yet; the Transformation type and its
-  notation are decided in Language.md before the code (BM3, B3 relations).
 - **Persistence.** A boolean Vector, Matrix or Tensor content written in the contract's form needs an
   `arrayEncodingEnumId` value for it (BM5); the content entities stay as they are (docs/ContentArchitecture.md, decided).
 - **Benchmarks** through the server (docs/BooleanBenchmarks.md, measure 7).

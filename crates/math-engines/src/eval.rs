@@ -3,7 +3,7 @@
 //! directional derivative (exact gradients for argmin, `J v` for diffsol), [`Jet`] those of any order, [`Quad`] keeps a polynomial of degree
 //! at most 2 in the unknowns (the conic form for Clarabel, the linear constraints for Pumpkin).
 
-use crate::boolean::{BoolArray, Universe};
+use crate::boolean::{BoolArray, Relation, Universe};
 use crate::gradient::backward_walks;
 use crate::jet::{self, Jet};
 use crate::loss::{self, Reduction};
@@ -1079,6 +1079,18 @@ enum Fast<T> {
 }
 
 /// The numbers 1 and 0 of a packed array, for an operation that needs numbers.
+/// A boolean array of rank 1 or 2 as a relation: a vector as one row (`row`) or one column.
+fn relation(a: &BoolArray, row: bool) -> Result<Relation, Text> {
+    let axes = a.axes();
+    let (rows, cols) = match (axes, row) {
+        ([v], true) => (Universe::indices(1), v.clone()),
+        ([v], false) => (v.clone(), Universe::indices(1)),
+        ([r, c], _) => (r.clone(), c.clone()),
+        _ => return Err(text!("a relation has one or two axes")),
+    };
+    Relation::from_bools(&rows, &cols, &a.to_bools())
+}
+
 fn unpacked<T: Elem>(b: &BoolArray) -> Tens<T> {
     Tens { shape: b.shape(), data: b.to_bools().into_iter().map(boolean).collect() }
 }
@@ -1875,6 +1887,9 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTensorSigmoid",
     "TtTensorSoftmax",
     "TtMatrixProduct",
+    "TtRelationProduct",
+    "TtRelationClosure",
+    "TtRelationReflexiveClosure",
     "TtVectorDot",
     "TtTensorElement",
     "TtTensorConcat",
@@ -2387,8 +2402,65 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 }
                 Ok(self.bits.get(of).map(|b| Fast::Value(Tens::scalar(boolean(b.any())))))
             }
+            // the boolean semiring (Language.md 8.19): always packed, out of line so that this frame, on the path of
+            // nested evaluations, stays small
+            "TtRelationProduct" => self.relation_product(&ops, &wrap).map(|b| Some(Fast::Bits(b))),
+            "TtRelationClosure" | "TtRelationReflexiveClosure" => {
+                self.relation_closure(&ops, ttype == "TtRelationClosure", &wrap).map(|b| Some(Fast::Bits(b)))
+            }
             _ => Ok(None),
         }
+    }
+
+    /// `R · S` of relations or subsets in 𝔹 (Language.md 8.19), a vector one row on the left and one column on the right.
+    #[inline(never)]
+    fn relation_product(&mut self, ops: &[OperandRef], wrap: &dyn Fn(Text) -> MathError) -> Result<BoolArray, MathError> {
+        let (Some(l), Some(r)) = (Self::role(ops, |r| r.contains("Left")).cloned(), Self::role(ops, |r| r.contains("Right")).cloned()) else {
+            return Err(wrap(text!("the product of relations takes a left and a right operand")));
+        };
+        let (Some(a), Some(b)) = (self.packed_operand(&l, wrap)?, self.packed_operand(&r, wrap)?) else {
+            return Err(wrap(text!("the product of relations takes vectors and matrices, not a scalar")));
+        };
+        let (ra, rb) = (a.shape().len(), b.shape().len());
+        if ra > 2 || rb > 2 || (ra, rb) == (1, 1) {
+            return Err(wrap(text!(
+                "the product of relations takes a vector and a matrix or two matrices, not shapes ${left} and ${right}",
+                left = format!("{:?}", a.shape()),
+                right = format!("{:?}", b.shape())
+            )));
+        }
+        // a vector on the left is a row, on the right a column
+        let left = relation(&a, ra == 1).map_err(wrap)?;
+        let right = relation(&b, false).map_err(wrap)?;
+        if left.cols().size() != right.rows().size() {
+            return Err(wrap(text!(
+                "shapes ${left} and ${right} do not fit",
+                left = format!("{:?}", a.shape()),
+                right = format!("{:?}", b.shape())
+            )));
+        }
+        let c = left.product(&right).map_err(wrap)?;
+        let axes = match (ra, rb) {
+            (1, _) => vec![c.cols().clone()],
+            (_, 1) => vec![c.rows().clone()],
+            _ => vec![c.rows().clone(), c.cols().clone()],
+        };
+        BoolArray::from_elements(axes, c.to_bools()).map_err(wrap)
+    }
+
+    /// `R⁺` (`transitive`) or `R*` of a square relation in 𝔹 (Language.md 8.19).
+    #[inline(never)]
+    fn relation_closure(&mut self, ops: &[OperandRef], transitive: bool, wrap: &dyn Fn(Text) -> MathError) -> Result<BoolArray, MathError> {
+        let Some(x) = Self::role(ops, |r| r == "TotSingle").cloned() else {
+            return Err(wrap(text!("a closure takes one operand")));
+        };
+        let a = self.packed_operand(&x, wrap)?.filter(|a| a.shape().len() == 2);
+        let Some(a) = a.filter(|a| a.shape()[0] == a.shape()[1]) else {
+            return Err(wrap(text!("a closure takes a square relation")));
+        };
+        let r = relation(&a, false).map_err(wrap)?;
+        let c = if transitive { r.closure() } else { r.star() }.map_err(wrap)?;
+        BoolArray::from_elements(a.axes().to_vec(), c.to_bools()).map_err(wrap)
     }
 
     /// An operand packed: as it is when a logical operation left it packed, else its numbers packed (true where not
@@ -2431,7 +2503,9 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         {
             "TtTensorEq" | "TtTensorNe" | "TtTensorLt" | "TtTensorLe" | "TtTensorGt" | "TtTensorGe"
             | "TtTensorLogicalAnd" | "TtTensorLogicalOr" | "TtTensorLogicalXor" | "TtTensorLogicalNot"
-            | "TtTensorIsNan" | "TtTensorIsInf" => true,
+            | "TtTensorIsNan" | "TtTensorIsInf" | "TtRelationProduct" | "TtRelationClosure"
+            | "TtRelationReflexiveClosure" => true,
+            "TtMatrixTranspose" => first(&|r| r == "TotSingle").is_some_and(|l| self.is_boolean(&l)),
             "TtTensorWhere" | "TtTensorBitwiseAnd" | "TtTensorBitwiseOr" | "TtTensorBitwiseXor" => {
                 first(&|r| r == "TotLeft").is_some_and(|l| self.is_boolean(&l))
             }

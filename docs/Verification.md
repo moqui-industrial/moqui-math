@@ -1662,3 +1662,27 @@ from one to the next ([BooleanAlgebra.md](BooleanAlgebra.md), section 6). In-pla
 | Worker, server, `moqui check` | fake worker, image rebuilt, worker tests, server build, check: rc 0 | PASS |
 | moqui-math, mantle-compliance | 276/276, 123/123 | PASS |
 | moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |
+
+## BM3 in the language: the product of relations and the closures
+
+[Language.md](Language.md) 8.19, decided on 30 December 2026: `R · S` (or `R S`) of two operands in 𝔹 is the product
+of the boolean semiring, the semiring chosen by the declared type; `R⁺` and `R*` (ASCII `R^{+}`, `R^{*}`) are the
+transitive and the reflexive transitive closures. Three values of `TransformationType` in the seed
+(`TtRelationProduct`, `TtRelationClosure`, `TtRelationReflexiveClosure`); no entity, no field. Reference and Faer
+compute them with the kernel, Candle on its tensors ([BooleanAlgebra.md](BooleanAlgebra.md), section 6).
+
+| Check | Test | Result |
+|---|---|---|
+| The product follows the declared type; a number on one side keeps the product of numbers; ⊙ element-wise; 𝔹 unknowns stay numbers | `relation_tests.rs` | PASS |
+| `R⁺`, `R*` and their ASCII forms; `a*b`, `a * b` products, `R^+` the pseudoinverse; `A⁺` of a real matrix and `R⁻¹` refused (M030) | same | PASS |
+| B C, R², R⁺, R*, sᵀ R, R s, (R*)ᵀ · R against their definitions (paths by breadth-first search), 1 … 130 members, three densities, on Reference, Faer and Candle; the examples of 8.19 | `relations.rs` | PASS |
+| Candle executes every operation it declares, the three new ones included; Providers.md lists them | `candle.rs`, `providers_doc.rs` | PASS |
+| Crates | math-engines 535, math-lang 119, root 49, math-ir 26, worker-proto 2, math-text 1: 0 failed; `--locked` | PASS |
+| Worker, server, `moqui check` | fake worker, image rebuilt, worker tests, server build, check: rc 0 | PASS |
+| Lints | `CatalogTime.js:5` (catalog agent) | open, reported |
+| moqui-math, mantle-compliance | 276/276, 123/123 | PASS |
+| moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |
+| Italian messages | the 10 new ones in mr-l10n; untranslated back to the baseline of 20 | PASS |
+
+In a debug build (2 MB test threads) `derivatives.rs`' thirteen nested derivatives overflow the stack, also with the
+evaluator as it was before this change; the release build, which the verification uses, passes.

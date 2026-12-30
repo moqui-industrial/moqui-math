@@ -94,6 +94,10 @@ pub enum TokenKind {
     Inverse,    // ⁻¹
     Backslash,  // \ (left division, `A \ b`)
     PseudoInv,  // †
+    /// `R⁺`, ASCII `R^{+}`: the transitive closure of a relation (Language.md 8.19).
+    Closure,
+    /// `R*`, ASCII `R^{*}`: the reflexive and transitive closure of a relation (Language.md 8.19).
+    ReflexiveClosure,
     Bang,       // !
     Sqrt,       // √
     NormBar,    // ‖
@@ -177,6 +181,37 @@ impl<'a> Lexer<'a> {
 
     fn span(&self) -> Span {
         Span::new(self.line, self.col)
+    }
+
+    /// Whether the `*` at the cursor is the closure `R*` (Language.md 8.19): it follows an operand with no space, and
+    /// the line ends after it, or a closing bracket, a comma, a semicolon or a subscript follows, or a space and no
+    /// operand. `a*b` and `a * b` stay products.
+    fn star_is_closure(&self) -> bool {
+        let tight = self.pos > 0 && !self.chars[self.pos - 1].is_whitespace();
+        let after_operand = matches!(
+            self.tokens.last().map(|t| &t.kind),
+            Some(
+                TokenKind::Ident(_)
+                    | TokenKind::RParen
+                    | TokenKind::RBracket
+                    | TokenKind::RBrace
+                    | TokenKind::Transpose
+                    | TokenKind::Prime
+                    | TokenKind::Closure
+                    | TokenKind::ReflexiveClosure
+            )
+        );
+        if !tight || !after_operand {
+            return false;
+        }
+        match self.peek_n(1) {
+            None | Some('\n' | '\r' | ')' | ']' | '}' | ',' | ';' | '_' | 'ᵀ' | '\'') => true,
+            Some(c) if c.is_whitespace() => {
+                let next = self.chars[self.pos + 1..].iter().find(|c| !matches!(c, ' ' | '\t'));
+                !next.is_some_and(|c| c.is_alphanumeric() || matches!(c, '(' | '[' | '{' | '√' | '∑' | 'Σ' | 'Π' | '∫' | '-' | '−' | '‖' | '|' | '⟨' | '∂' | '∇' | '𝟙'))
+            }
+            _ => false,
+        }
     }
 
     fn emit(&mut self, kind: TokenKind, span: Span) {
@@ -525,8 +560,9 @@ impl<'a> Lexer<'a> {
                 }
                 '*' => {
                     let sp = self.span();
+                    let closure = self.star_is_closure();
                     self.advance();
-                    self.emit(TokenKind::Star, sp);
+                    self.emit(if closure { TokenKind::ReflexiveClosure } else { TokenKind::Star }, sp);
                 }
                 '∗' => {
                     let sp = self.span();
@@ -563,6 +599,15 @@ impl<'a> Lexer<'a> {
                         self.advance();
                         self.advance();
                         self.emit(TokenKind::Inverse, sp);
+                    } else if self.peek() == Some('{')
+                        && matches!(self.peek_n(1), Some('+' | '*'))
+                        && self.peek_n(2) == Some('}')
+                    {
+                        // `R^{+}`, `R^{*}`: the closures of a relation in ASCII (Language.md 8.19)
+                        self.advance();
+                        let star = self.advance() == Some('*');
+                        self.advance();
+                        self.emit(if star { TokenKind::ReflexiveClosure } else { TokenKind::Closure }, sp);
                     } else if self.peek() == Some('+') {
                         self.advance();
                         self.emit(TokenKind::PseudoInv, sp);
@@ -645,6 +690,12 @@ impl<'a> Lexer<'a> {
                     let sp = self.span();
                     self.advance();
                     self.emit(TokenKind::Sqrt, sp);
+                }
+                // `R⁺`: the transitive closure of a relation (Language.md 8.19), a `⁺` that no exponent follows
+                '⁺' if !self.peek_n(1).is_some_and(superscript_char) => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Closure, sp);
                 }
                 // `xⁿ`, `x²ⁿ⁺¹`: an exponent printed above the line
                 c if superscript_letter(c).is_some() => {
