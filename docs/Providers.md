@@ -495,7 +495,7 @@ Feature `ort` of the worker (ONNX Runtime 1.31.0, CPU, loaded from `ORT_DYLIB_PA
 3, `worker/src/onnx.rs`). A model whose functions are implemented by ONNX graphs (`f : D → C implemented by
 "m.onnx" (Onnx)`, Language.md 8.6): the DAG is evaluated as by the reference executor, and each `TtOpaqueFunction`
 runs its graph, its arguments to the graph's inputs in order (converted to `float`, `double`, `int64`, `int32` or
-`bool`), its value the graph's first output in `float64`, in the shape of the codomain when it has as many elements.
+`bool`), its value the graph's first output in `float64`, in the shape of the codomain when it is that shape with axes of size 1 added or removed (another shape `E014`).
 The server reads the graph under `data-root`, checks it against the content's `contentHash` (written at the first
 run of a stored definition), and gives it to `Compile` as a content file with its sha256; the worker checks it again
 and keeps its session with the plan. A call with as many arguments as the graph has not inputs is `E013`, a shape

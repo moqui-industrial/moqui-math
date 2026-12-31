@@ -223,12 +223,23 @@ impl Graphs {
                 )));
             }
         };
-        // the shape of the codomain when it has as many elements
-        let shape = match codomain {
-            Some(c) if c.iter().product::<usize>() == data.len() => c.to_vec(),
-            _ => shape,
-        };
+        let shape = fit_output(&shape, codomain).map_err(shape_err)?;
         TensorData::new(shape, data).map_err(|e| shape_err(e.to_string()))
+    }
+}
+
+/// The shape of a graph's output in the model: the codomain's when it is the same shape with axes of size 1 added or
+/// removed (`[1, k]` for `ℝ^{k}`); another shape, even of as many elements, is refused (Language.md 8.6). Without a
+/// codomain of known sizes the graph's own shape is kept.
+fn fit_output(shape: &[usize], codomain: Option<&[usize]>) -> Result<Vec<usize>, String> {
+    let Some(c) = codomain else {
+        return Ok(shape.to_vec());
+    };
+    let core = |s: &[usize]| s.iter().copied().filter(|d| *d != 1).collect::<Vec<_>>();
+    if core(shape) == core(c) {
+        Ok(c.to_vec())
+    } else {
+        Err(format!("its first output has the shape {shape:?}, and its codomain {c:?}"))
     }
 }
 
@@ -435,6 +446,21 @@ model two ≔ Two solved by Onnx
         let mut broken = Graphs::new(BTreeMap::from([("Classifier_f".to_string(), b"not a graph".to_vec())]));
         let e = onnx(ONNX, &x, &mut broken).unwrap_err();
         assert_eq!(e.code, Some("E020"), "{}", e.message);
+    }
+
+    /// R047: only the codomain's shape, with axes of size 1 added or removed, is taken; any other is refused.
+    #[test]
+    fn an_output_takes_the_codomain_only_in_its_own_shape() {
+        assert_eq!(fit_output(&[1, 4], Some(&[4])), Ok(vec![4]));
+        assert_eq!(fit_output(&[4], Some(&[1, 4])), Ok(vec![1, 4]));
+        assert_eq!(fit_output(&[2, 1, 3], Some(&[2, 3])), Ok(vec![2, 3]));
+        assert_eq!(fit_output(&[2, 3], Some(&[2, 3])), Ok(vec![2, 3]));
+        assert_eq!(fit_output(&[1], Some(&[])), Ok(vec![]));
+        assert_eq!(fit_output(&[5, 7], None), Ok(vec![5, 7]));
+        for (got, want) in [(vec![2, 2], vec![4]), (vec![4], vec![2, 2]), (vec![3, 2], vec![2, 3]), (vec![0], vec![3]), (vec![3], vec![0]), (vec![6], vec![2, 3])] {
+            let e = fit_output(&got, Some(&want)).unwrap_err();
+            assert!(e.contains(&format!("{got:?}")) && e.contains(&format!("{want:?}")), "{e}");
+        }
     }
 
     #[test]

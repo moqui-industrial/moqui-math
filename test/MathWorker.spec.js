@@ -77,3 +77,35 @@ feature("a LibTorch model runs in the worker with checked outputs; a worker cras
         JSON.stringify(crashEv) == JSON.stringify(["MmetStart", "MmetDiverged"])
     }
 })
+
+feature("an array over sets beyond max-tensor-bytes is refused by the service before the worker or the reference computes (B228, R041)", {
+    when() {
+        login("john.doe")
+        return withConf("moqui-math@worker-path", FAKE_WORKER, () => {
+            const st = call("moqui.math.MathServices.get#ProviderStatus", {})
+            if (!st.workerStatus.engines.includes("MmsmLibTorch")) {
+                skip("fake worker not built (" + FAKE_WORKER + "): `cargo test` in the component")
+            }
+            const members = Array.from({ length: 40 }, (_, i) => "m" + i).join(", ")
+            const text = (engine) => "definition Wide : LinearAlgebra, Inference\n  let I be a set\n  let a ∈ ℝ^I\n" +
+                "  W ≔ a aᵀ\n\nmodel wide_" + engine.toLowerCase() + " ≔ Wide solved by " + engine + "\n  where I = {" + members + "}\n"
+            const a = Array.from({ length: 40 }, (_, i) => i + 1)
+            const runs = () => ec.entity.find("moqui.math.MathModelRun").useCache(false).count()
+            const attempt = (engine) => withConf("moqui-math@max-tensor-bytes", "10000", () => failure(() =>
+                call("moqui.math.MathServices.run#MathModel", { text: text(engine), inputs: { a }, outputs: ["W"] })))
+            const before = runs()
+            const worker = attempt("LibTorch")
+            const reference = attempt("Reference")
+            const made = runs() - before
+            const fits = call("moqui.math.MathServices.run#MathModel", { text: text("LibTorch"), inputs: { a }, outputs: ["W"] })
+            return { worker, reference, made, fits }
+        })
+    },
+    then({ worker, reference, made, fits }) {
+        // W is 40 × 40 numbers of 8 bytes: 12800, beyond 10000
+        worker.includes("12800 bytes, beyond max-tensor-bytes 10000: nothing was computed")
+        reference.includes("12800 bytes, beyond max-tensor-bytes 10000: nothing was computed")
+        made <= 2
+        fits.engine == "MmsmLibTorch" && fits.results.W[39][39] == 1600
+    }
+})

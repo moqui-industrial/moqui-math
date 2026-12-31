@@ -294,6 +294,8 @@ struct ArgminPlan {
 /// The objective of a problem as argmin sees it: always minimized.
 struct Objective<'p, 'v, 'a> {
     problem: &'p Problem<'v, 'a>,
+    /// The run's budget: a run stopped stops at the next evaluation (R041).
+    budget: &'p RunBudget,
     sign: f64,
     rng: Mutex<rand::rngs::StdRng>,
     step: f64,
@@ -327,6 +329,7 @@ impl CostFunction for Objective<'_, '_, '_> {
     type Param = Vec<f64>;
     type Output = f64;
     fn cost(&self, x: &Self::Param) -> Result<f64, Error> {
+        self.budget.check().map_err(|e| self.refused(e))?;
         let mut ev = self.problem.eval_at::<f64>(x);
         let f = self.problem.objective_at(&mut ev).map_err(|e| self.refused(e))?;
         Ok(self.sign * f)
@@ -337,6 +340,7 @@ impl Gradient for Objective<'_, '_, '_> {
     type Param = Vec<f64>;
     type Gradient = Vec<f64>;
     fn gradient(&self, x: &Self::Param) -> Result<Vec<f64>, Error> {
+        self.budget.check().map_err(|e| self.refused(e))?;
         let mut g = Vec::with_capacity(x.len());
         for i in 0..x.len() {
             let xd: Vec<Dual> = x
@@ -826,6 +830,7 @@ impl Plan for ArgminPlan {
             failed: &failed,
             stopped: &stopped,
             problem: &problem,
+            budget,
             sign,
             rng: Mutex::new(rand::rngs::StdRng::seed_from_u64(seed)),
             step: problem.default("ArgminAnnealStep")?,
@@ -1117,5 +1122,27 @@ impl Plan for ArgminPlan {
         out.messages.push(format!("argmin: {note}, {iterations} iterations"));
         out.messages.extend(view.draws_note());
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod status_tests {
+    use super::*;
+
+    /// R044: what stops argmin, injected: a limit, a timeout and an exit apart from a solution; a method that makes
+    /// all its moves ends at its last one.
+    #[test]
+    fn each_end_of_argmin_is_its_own() {
+        use TerminationReason as R;
+        use TerminationStatus as T;
+        let end = |r: R| T::Terminated(r);
+        assert_eq!(status_of(&end(R::MaxItersReached), false), "IterationLimit");
+        assert_eq!(status_of(&end(R::MaxItersReached), true), "Solved");
+        assert_eq!(status_of(&end(R::Timeout), false), "TimeLimit");
+        assert_eq!(status_of(&end(R::Timeout), true), "TimeLimit");
+        assert_eq!(status_of(&end(R::Interrupt), false), "Stalled");
+        assert_eq!(status_of(&end(R::SolverExit("no progress".into())), false), "Stalled");
+        assert_eq!(status_of(&end(R::SolverConverged), false), "Solved");
+        assert_eq!(status_of(&end(R::TargetCostReached), false), "Solved");
     }
 }

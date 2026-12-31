@@ -1796,3 +1796,28 @@ sections 5, 8.10 (a matrix or a tensor of the database kept sparse), 8.18 and 10
 | Lints | `CatalogTime.js:5` (catalog agent) | open, reported |
 | moqui-math, mantle-compliance | 283/284 and B244 rerun after its test text was fixed (7/7), 123/123 | PASS |
 | moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |
+
+## Solver statuses, submissions, ONNX shapes, permissions, transactions, caches, sizes and stops
+
+The orchestrator's review of f4c34a6, point 5: R041, R042, R044, R045, R047, R050, R051, B228.
+[Language.md](Language.md) sections 8.5 and 8.6, [Providers.md](Providers.md).
+
+| Check | Test | Result |
+|---|---|---|
+| Each status of Clarabel, argmin, HiGHS, SCIP and of a Pumpkin enumeration, injected into its mapping, is its own: full, approximate, no solution, limit, stalled (R044) | `status_tests` in the providers; worker tests | PASS |
+| HiGHS and SCIP at a limit with no feasible point stopped with an error: now `TimeLimit`, `IterationLimit`, `Stalled` or `Unknown`, without values, as Clarabel; a limit with a feasible point is `Feasible` and says the limit in `messages` | same | PASS |
+| A Pumpkin enumeration stopped before its first solution said `SomeSolutions`: now `Unknown` | same | PASS |
+| The Clarabel message counts its solve calls (was a fixed "1 solve"); a second solve inserted on purpose fails three joint tests (R045) | `joint.rs`, `find.rs`, `physical.rs` | PASS |
+| An ONNX output takes the codomain only in the same shape with axes of size 1 added or removed; `[2,2]` for ℝ⁴, `[0]` for ℝ³ and others are `E014`, before reshaped (R047) | `onnx.rs` | PASS |
+| A caller without the permissions: nine services refused before reading, no value of the model in a refusal, no run, the model unchanged (R050) | `MathSecurity.spec.js` | PASS |
+| A load rolled back with its caller's transaction leaves nothing, and then commits (R051) | `MathPersist.spec.js` | PASS |
+| A model run again after `clearAllCaches`: the same hash and values (R042); a restart of the process is not possible in the harness | same | PARTIAL |
+| An array over sets beyond `max-tensor-bytes` refused before computing, on the worker and on Reference (B228) | `MathWorker.spec.js` | PASS |
+| argmin stops at the next evaluation of a stopped run, with no value; without the check the test fails (R041) | `stopped.rs` | PASS |
+| Italian messages | no new message; untranslated at the baseline of 20 | PASS |
+| Crates | math-engines 551, math-lang 124, root 50, math-ir 26, worker-proto 2, math-text 1: 0 failed; `--locked` | PASS |
+| Worker, server, `moqui check` | fake worker, image rebuilt, worker tests, server build, check: rc 0 | PASS |
+| Lints | `CatalogTime.js:5` (catalog agent) | open, reported |
+| moqui-math, mantle-compliance | 288/288, 123/123 | PASS |
+| moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |
+

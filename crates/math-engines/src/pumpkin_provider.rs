@@ -874,11 +874,7 @@ impl Plan for PumpkinPlan {
                     IteratedSolution::Unknown => break,
                 }
             }
-            let status = match (found.len(), complete) {
-                (0, true) => "Unsatisfiable",
-                (_, true) => "AllSolutions",
-                _ => "SomeSolutions",
-            };
+            let status = enumeration_status(found.len(), complete);
             let mut out = Outputs {
                 status: Some(status.into()),
                 ..Default::default()
@@ -947,5 +943,31 @@ impl Plan for PumpkinPlan {
                 Ok(out)
             }
         }
+    }
+}
+
+/// The status of an enumeration of solutions: complete with none, complete, or stopped before the end (with none:
+/// the solver could not tell).
+fn enumeration_status(found: usize, complete: bool) -> &'static str {
+    match (found, complete) {
+        (0, true) => "Unsatisfiable",
+        (_, true) => "AllSolutions",
+        (0, false) => "Unknown",
+        _ => "SomeSolutions",
+    }
+}
+
+#[cfg(test)]
+mod status_tests {
+    use super::*;
+
+    /// R044: an enumeration stopped by a limit is `SomeSolutions`, or `Unknown` with none found; only a complete one is
+    /// all.
+    #[test]
+    fn an_enumeration_stopped_is_not_all() {
+        assert_eq!(enumeration_status(0, true), "Unsatisfiable");
+        assert_eq!(enumeration_status(3, true), "AllSolutions");
+        assert_eq!(enumeration_status(3, false), "SomeSolutions");
+        assert_eq!(enumeration_status(0, false), "Unknown");
     }
 }

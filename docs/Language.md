@@ -1630,7 +1630,9 @@ solving methods of `MoquiConf.xml` (8.6).
   reached: `IterationLimit`, `TimeLimit`, which prove nothing about a solution. The method could not go on (a numerical
   failure, no progress): `Stalled`. An operation the engine does not run: `E013`, before it solves. Each is a status
   of the run without values, never a value; Clarabel reports them so (`MaxIterations`, `MaxTime`, `NumericalError`,
-  `InsufficientProgress`).
+  `InsufficientProgress`), and so do HiGHS and SCIP for a limit reached with no feasible point: time `TimeLimit`,
+  iterations or nodes `IterationLimit`, memory `Stalled`, an interruption or a limit of solutions `Unknown`. A limit reached with a feasible point
+  is `Feasible`, with its values; the limit is said in `messages`.
 - **Every unknown is read.** An unknown of the subscript that neither the objective, nor a constraint, nor a formula
   of the definition reads, nor a bound shared with another unknown, is `M045`: any point of its domain would be an
   answer, and the one the engine returns means nothing. A name is read as the translator reads it: `x_i` is an
@@ -1718,7 +1720,8 @@ solving methods of `MoquiConf.xml` (8.6).
   `CpAllSolutions = 1` and no objective (`min_{…} 0`) returns every solution: each unknown has one axis more in
   front, one index per solution in the order the solver finds them (a scalar becomes a vector of k values, an unknown
   of `ℤ^n` a k × n matrix). The status is `AllSolutions` when there are no others, `SomeSolutions` when the run
-  stopped at `CpMaxSolutions` solutions or at its time; `Unsatisfiable` when there is none. With an objective the
+  stopped at `CpMaxSolutions` solutions or at its time; `Unsatisfiable` when there is none; `Unknown` when it stopped
+  at its time before the first. With an objective the
   run refuses `CpAllSolutions = 1`: it lists the solutions of a satisfaction model.
 
 ### 8.6 Models
@@ -1778,8 +1781,10 @@ solving methods of `MoquiConf.xml` (8.6).
   `double`, `int64`, `int32`, `bool`); an integer input takes an argument whose elements are whole numbers its
   type holds, a boolean input 0 and 1, and a `float` input values that stay finite in 32 bits (`E014` otherwise: a
   value is never saturated or rounded to another). Its shape must fit the input's, a dynamic axis taking any size (`E014`). The call's value is
-  the graph's first output, read as `float64`; it takes the shape of `C` when it has as many elements (`[1, k]`
-  for `ℝ^{k}`), and keeps its own otherwise. The file is `contentLocation` under `data-root` (`E020` when it
+  the graph's first output, read as `float64`; it takes the shape of `C` when it is that shape with axes of size 1
+  added or removed (`[1, k]` for `ℝ^{k}`); another shape, even with as many elements (`[2, 2]` for `ℝ^{4}`, `[0]`
+  for `ℝ^{3}`), is `E014`. When an axis of `C` has no size the graph's own shape
+  is kept. A NaN or an infinity of the output is kept, as the reference executor keeps it. The file is `contentLocation` under `data-root` (`E020` when it
   cannot be read there, as a data file); its sha256 is checked against the content's `contentHash`
   (`sha256:<hex>`) when it has one, `E020` when it differs, and a definition in the database whose content has
   none gets it written at its first run, as `arrayChecksum` for data files. The server copies the file into the

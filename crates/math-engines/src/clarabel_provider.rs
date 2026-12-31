@@ -236,23 +236,13 @@ impl Plan for ClarabelPlan {
             .map_err(|e| MathError::new(text!("Clarabel settings: ${problem}", problem = format!("{e:?}"))))?;
         let mut solver = DefaultSolver::new(&csc(n, n, &p), &q, &csc(b.len(), n, &a), &b, &cones, settings)
             .map_err(|e| MathError::new(format!("Clarabel: {e:?}")))?;
+        // the submissions to the solver, counted where they are made (R045)
+        let mut submissions = 0usize;
+        submissions += 1;
         solver.solve();
-        let status = match solver.solution.status {
-            SolverStatus::Solved => "Solved",
-            SolverStatus::AlmostSolved => "AlmostSolved",
-            SolverStatus::PrimalInfeasible | SolverStatus::AlmostPrimalInfeasible => "Infeasible",
-            SolverStatus::DualInfeasible | SolverStatus::AlmostDualInfeasible => "Unbounded",
-            // a limit or a failure proves nothing about a solution: a status of the run, no values (Language.md 8.5)
-            SolverStatus::MaxIterations => "IterationLimit",
-            SolverStatus::MaxTime => "TimeLimit",
-            SolverStatus::NumericalError | SolverStatus::InsufficientProgress => "Stalled",
-            other => {
-                return Err(MathError::new(text!(
-                    "Clarabel did not solve the problem: ${status}",
-                    status = format!("{other:?}")
-                )));
-            }
-        };
+        let status = clarabel_status(solver.solution.status).map_err(|other| {
+            MathError::new(text!("Clarabel did not solve the problem: ${status}", status = other))
+        })?;
         if !matches!(status, "Solved" | "AlmostSolved") {
             return Ok(Outputs {
                 status: Some(status.into()),
@@ -263,9 +253,52 @@ impl Plan for ClarabelPlan {
         let mut out = problem.outputs_with(&x, status, &self.request.outputs)?;
         // one solve of the whole problem: what a composition of components gives is one call, never one per piece
         out.messages.push(format!(
-            "Clarabel: 1 solve, {} unknowns, {} iterations",
-            n, solver.solution.iterations
+            "Clarabel: {submissions} solve{}, {} unknowns, {} iterations",
+            if submissions == 1 { "" } else { "s" },
+            n,
+            solver.solution.iterations
         ));
         Ok(out)
+    }
+}
+
+/// The status of a run from Clarabel's (Language.md 8.5): a limit or a failure is a status without values.
+fn clarabel_status(status: SolverStatus) -> Result<&'static str, String> {
+    Ok(match status {
+        SolverStatus::Solved => "Solved",
+        SolverStatus::AlmostSolved => "AlmostSolved",
+        SolverStatus::PrimalInfeasible | SolverStatus::AlmostPrimalInfeasible => "Infeasible",
+        SolverStatus::DualInfeasible | SolverStatus::AlmostDualInfeasible => "Unbounded",
+        // a limit or a failure proves nothing about a solution: a status of the run, no values (Language.md 8.5)
+        SolverStatus::MaxIterations => "IterationLimit",
+        SolverStatus::MaxTime => "TimeLimit",
+        SolverStatus::NumericalError | SolverStatus::InsufficientProgress => "Stalled",
+        other => return Err(format!("{other:?}")),
+    })
+}
+
+#[cfg(test)]
+mod status_tests {
+    use super::*;
+
+    /// R044: each status of Clarabel, injected: full, approximate, no solution, limit and stalled apart.
+    #[test]
+    fn each_status_of_clarabel_is_its_own() {
+        use SolverStatus as S;
+        for (status, want) in [
+            (S::Solved, "Solved"),
+            (S::AlmostSolved, "AlmostSolved"),
+            (S::PrimalInfeasible, "Infeasible"),
+            (S::AlmostPrimalInfeasible, "Infeasible"),
+            (S::DualInfeasible, "Unbounded"),
+            (S::AlmostDualInfeasible, "Unbounded"),
+            (S::MaxIterations, "IterationLimit"),
+            (S::MaxTime, "TimeLimit"),
+            (S::NumericalError, "Stalled"),
+            (S::InsufficientProgress, "Stalled"),
+        ] {
+            assert_eq!(clarabel_status(status), Ok(want), "{status:?}");
+        }
+        assert!(clarabel_status(S::Unsolved).is_err());
     }
 }

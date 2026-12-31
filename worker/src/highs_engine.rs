@@ -199,25 +199,8 @@ pub fn run(
         .try_solve()
         .map_err(|e| MathError::new(format!("HiGHS did not solve the problem: {e:?}")))?;
     let feasible = solved.primal_solution_status() == HighsSolutionStatus::Feasible;
-    let status = match solved.status() {
-        HighsModelStatus::Optimal => "Solved",
-        HighsModelStatus::Infeasible => "Infeasible",
-        HighsModelStatus::Unbounded => "Unbounded",
-        HighsModelStatus::UnboundedOrInfeasible => "InfeasibleOrUnbounded",
-        HighsModelStatus::ModelEmpty => "Solved",
-        HighsModelStatus::ReachedTimeLimit
-        | HighsModelStatus::ReachedIterationLimit
-        | HighsModelStatus::ReachedSolutionLimit
-        | HighsModelStatus::ReachedInterrupt
-        | HighsModelStatus::ReachedMemoryLimit
-            if feasible =>
-        {
-            "Feasible"
-        }
-        other => {
-            return Err(MathError::new(format!("HiGHS did not solve the problem: {other:?}")));
-        }
-    };
+    let status = highs_status(solved.status(), feasible)
+        .map_err(|other| MathError::new(format!("HiGHS did not solve the problem: {other}")))?;
     let mut messages = vec![format!(
         "HiGHS: {} simplex iterations, {} interior-point iterations",
         solved.simplex_iteration_count(),
@@ -225,6 +208,9 @@ pub fn run(
     )];
     if integer {
         messages.push(format!("HiGHS: MIP gap {:e}", solved.mip_gap()));
+    }
+    if status == "Feasible" {
+        messages.push(format!("HiGHS: stopped by {:?}", solved.status()));
     }
     if !matches!(status, "Solved" | "Feasible") {
         return Ok(Solved {
@@ -260,6 +246,31 @@ pub fn run(
         tensors,
         status: status.into(),
         messages,
+    })
+}
+
+/// The status of a run from HiGHS's (Language.md 8.5): a limit with a feasible point is `Feasible`, without one the
+/// limit itself, never a value; a status that is no answer is refused with its name.
+fn highs_status(status: HighsModelStatus, feasible: bool) -> Result<&'static str, String> {
+    Ok(match status {
+        HighsModelStatus::Optimal | HighsModelStatus::ModelEmpty => "Solved",
+        HighsModelStatus::Infeasible => "Infeasible",
+        HighsModelStatus::Unbounded => "Unbounded",
+        HighsModelStatus::UnboundedOrInfeasible => "InfeasibleOrUnbounded",
+        HighsModelStatus::ReachedTimeLimit
+        | HighsModelStatus::ReachedIterationLimit
+        | HighsModelStatus::ReachedSolutionLimit
+        | HighsModelStatus::ReachedInterrupt
+        | HighsModelStatus::ReachedMemoryLimit
+            if feasible =>
+        {
+            "Feasible"
+        }
+        HighsModelStatus::ReachedTimeLimit => "TimeLimit",
+        HighsModelStatus::ReachedIterationLimit => "IterationLimit",
+        HighsModelStatus::ReachedMemoryLimit => "Stalled",
+        HighsModelStatus::ReachedSolutionLimit | HighsModelStatus::ReachedInterrupt => "Unknown",
+        other => return Err(format!("{other:?}")),
     })
 }
 
@@ -304,6 +315,29 @@ mod tests {
         for (f, e) in found.iter().zip(expected) {
             assert!((f - e).abs() <= tol * e.abs().max(1.0), "{found:?} vs {expected:?}");
         }
+    }
+
+    /// R044: each status of HiGHS, injected, gives its own status of the run.
+    #[test]
+    fn each_status_of_highs_is_its_own() {
+        use HighsModelStatus as H;
+        for (status, feasible, want) in [
+            (H::Optimal, true, Ok("Solved")),
+            (H::ModelEmpty, false, Ok("Solved")),
+            (H::Infeasible, false, Ok("Infeasible")),
+            (H::Unbounded, false, Ok("Unbounded")),
+            (H::UnboundedOrInfeasible, false, Ok("InfeasibleOrUnbounded")),
+            (H::ReachedTimeLimit, true, Ok("Feasible")),
+            (H::ReachedIterationLimit, true, Ok("Feasible")),
+            (H::ReachedTimeLimit, false, Ok("TimeLimit")),
+            (H::ReachedIterationLimit, false, Ok("IterationLimit")),
+            (H::ReachedMemoryLimit, false, Ok("Stalled")),
+            (H::ReachedInterrupt, false, Ok("Unknown")),
+            (H::ReachedSolutionLimit, false, Ok("Unknown")),
+        ] {
+            assert_eq!(highs_status(status, feasible), want, "{status:?} {feasible}");
+        }
+        assert!(highs_status(H::SolveError, false).is_err());
     }
 
     #[test]

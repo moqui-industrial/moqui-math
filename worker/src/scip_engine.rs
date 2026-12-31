@@ -373,26 +373,8 @@ pub fn run(
         .map_err(|e| MathError::new(format!("SCIP settings: {e:?}")))?;
     let solved = model.solve();
     let best = solved.best_sol();
-    let status = match solved.status() {
-        Status::Optimal => "Solved",
-        Status::Infeasible => "Infeasible",
-        Status::Unbounded => "Unbounded",
-        Status::Inforunbd => "InfeasibleOrUnbounded",
-        Status::GapLimit if best.is_some() => "Solved",
-        Status::TimeLimit
-        | Status::NodeLimit
-        | Status::TotalNodeLimit
-        | Status::StallNodeLimit
-        | Status::MemoryLimit
-        | Status::SolutionLimit
-        | Status::BestSolutionLimit
-        | Status::UserInterrupt
-            if best.is_some() =>
-        {
-            "Feasible"
-        }
-        other => return Err(MathError::new(format!("SCIP did not solve the problem: {other:?}"))),
-    };
+    let status = scip_status(solved.status(), best.is_some())
+        .map_err(|other| MathError::new(format!("SCIP did not solve the problem: {other}")))?;
     let mut messages = vec![format!(
         "SCIP: {} nodes, {} LP iterations, {:.3} s",
         solved.n_nodes(),
@@ -400,7 +382,7 @@ pub fn run(
         solved.solving_time()
     )];
     if status == "Feasible" {
-        messages.push(format!("SCIP: best bound {}", solved.best_bound()));
+        messages.push(format!("SCIP: stopped by {:?}, best bound {}", solved.status(), solved.best_bound()));
     }
     let Some(best) = best.filter(|_| matches!(status, "Solved" | "Feasible")) else {
         return Ok(Solved {
@@ -439,6 +421,35 @@ pub fn run(
     })
 }
 
+/// The status of a run from SCIP's (Language.md 8.5): a limit with a solution is `Feasible`, without one the limit
+/// itself, never a value; a status that is no answer is refused with its name.
+fn scip_status(status: Status, found: bool) -> Result<&'static str, String> {
+    Ok(match status {
+        Status::Optimal => "Solved",
+        Status::Infeasible => "Infeasible",
+        Status::Unbounded => "Unbounded",
+        Status::Inforunbd => "InfeasibleOrUnbounded",
+        Status::GapLimit if found => "Solved",
+        Status::TimeLimit
+        | Status::NodeLimit
+        | Status::TotalNodeLimit
+        | Status::StallNodeLimit
+        | Status::MemoryLimit
+        | Status::SolutionLimit
+        | Status::BestSolutionLimit
+        | Status::UserInterrupt
+            if found =>
+        {
+            "Feasible"
+        }
+        Status::TimeLimit => "TimeLimit",
+        Status::NodeLimit | Status::TotalNodeLimit | Status::StallNodeLimit => "IterationLimit",
+        Status::MemoryLimit => "Stalled",
+        Status::SolutionLimit | Status::BestSolutionLimit | Status::UserInterrupt | Status::GapLimit => "Unknown",
+        other => return Err(format!("{other:?}")),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     //! The MILPs with HiGHS's optima, MINLPs with optima computed by hand (one with a non-convex objective, one whose
@@ -474,6 +485,28 @@ mod tests {
         assert_eq!(found.len(), expected.len(), "{found:?} vs {expected:?}");
         for (f, e) in found.iter().zip(expected) {
             assert!((f - e).abs() <= tol * e.abs().max(1.0), "{found:?} vs {expected:?}");
+        }
+    }
+
+    /// R044: each status of SCIP, injected, gives its own status of the run.
+    #[test]
+    fn each_status_of_scip_is_its_own() {
+        for (status, found, want) in [
+            (Status::Optimal, true, Ok("Solved")),
+            (Status::GapLimit, true, Ok("Solved")),
+            (Status::Infeasible, false, Ok("Infeasible")),
+            (Status::Unbounded, false, Ok("Unbounded")),
+            (Status::Inforunbd, false, Ok("InfeasibleOrUnbounded")),
+            (Status::TimeLimit, true, Ok("Feasible")),
+            (Status::NodeLimit, true, Ok("Feasible")),
+            (Status::TimeLimit, false, Ok("TimeLimit")),
+            (Status::NodeLimit, false, Ok("IterationLimit")),
+            (Status::StallNodeLimit, false, Ok("IterationLimit")),
+            (Status::MemoryLimit, false, Ok("Stalled")),
+            (Status::UserInterrupt, false, Ok("Unknown")),
+            (Status::GapLimit, false, Ok("Unknown")),
+        ] {
+            assert_eq!(scip_status(status, found), want, "{status:?} {found}");
         }
     }
 

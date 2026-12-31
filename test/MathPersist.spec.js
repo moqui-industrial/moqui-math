@@ -342,3 +342,46 @@ feature("a tuple set is written with its tuples, read back by a run, and a repla
         left == 2
     }
 })
+
+feature("a load in a transaction that rolls back leaves no record of it, and the same load then commits (R051)", {
+    when() {
+        login("john.doe")
+        const text = plan("RolledPlanning", "rolled_plan", true)
+        const before = counts()
+        const failed = failure(() => ec.transaction.runRequireNew(30, "a load rolled back", () => {
+            call("moqui.math.MathServices.load#Math", { text, persist: true })
+            throw new Error("rolled back on purpose")
+        }))
+        const left = {
+            counts: counts(),
+            def: ec.entity.find("moqui.math.MathModelDef").condition("mathModelDefId", "RolledPlanning").useCache(false).count(),
+            parts: ec.entity.find("moqui.math.Transformation").condition("transformationId", "like", "RolledPlanning%").useCache(false).count()
+        }
+        call("moqui.math.MathServices.load#Math", { text, persist: true })
+        const run = call("moqui.math.MathServices.run#MathModel", { mathModelId: "rolled_plan" })
+        return { before, failed, left, run }
+    },
+    then({ before, failed, left, run }) {
+        String(failed).includes("rolled back on purpose")
+        left.counts == before && left.def == 0 && left.parts == 0
+        run.status == "Solved"
+    }
+})
+
+feature("a model is run again from its records alone after every cache is cleared, with the same hash and values (R042)", {
+    when() {
+        login("john.doe")
+        call("moqui.math.MathServices.load#Math", { text: plan("ClearedPlanning", "cleared_plan", true), persist: true, replace: true })
+        const first = call("moqui.math.MathServices.run#MathModel", { mathModelId: "cleared_plan" })
+        ec.cache.clearAllCaches()
+        const again = call("moqui.math.MathServices.run#MathModel", { mathModelId: "cleared_plan" })
+        const hash = id => JSON.parse(ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", id)
+            .useCache(false).one().parameters).modelHash
+        return { first, again, a: hash(first.mathModelRunId), b: hash(again.mathModelRunId) }
+    },
+    then({ first, again, a, b }) {
+        again.status == "Solved"
+        a == b
+        JSON.stringify(again.results) == JSON.stringify(first.results)
+    }
+})
