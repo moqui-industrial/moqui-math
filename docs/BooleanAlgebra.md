@@ -130,14 +130,20 @@ evaluator (`eval.rs`, shared by Reference and Faer) keeps, beside its numbers, t
 - `TtTensorLogicalAnd`, `…Or`, `…Xor` on operands of the same shape, and `TtTensorLogicalNot`, are computed by the kernel
   a word at a time; an operand left packed by another logical operation is used as it is, any other is packed once
   (true where it is not zero, as the evaluator always read booleans).
-- `TtTensorAny` of all the elements of a packed operand is a look at its words.
+- `TtTensorEq`, `…Ne`, `…Lt`, `…Le`, `…Gt`, `…Ge` of two arrays of one shape, or of an array and a number on either
+  side, give their bits directly, element by element, without the numbers 1 and 0: the comparison that starts a chain
+  (`(a < b) ∧ (b ≠ 0)`, `∃ x ∈ N: a_x ≥ b_x`) is packed from the start. Equality and order are the ones of the
+  evaluator at the point, and a value that is not one at a point is refused as before.
+- `TtTensorAny` of all the elements of a packed operand is a look at its words; ∀, which the compiler writes as
+  ¬∃¬, is the same look.
 - An operation that needs numbers (𝟙, `where`, a sum, an output) gets the numbers 1 and 0, computed once.
 - A scalar, operands of different shapes (which the evaluator broadcasts), `any` along an axis, an operand put in place
   of a record: the evaluator computes them on numbers as before.
 - What an integral, a function value or a rule computes again at each point forgets its packed values with its numbers.
 
 The values are the same as before, on every engine; `tests/packed_logic.rs` checks chains of ∧ ∨ ⊕ ¬ and ∃ on masks
-of 1 to 1000 elements against their definition and against Candle, and fails when the packed path computes otherwise.
+of 1 to 1000 elements, and the comparisons of arrays and numbers with ∃ and ∀ over them, against their definition
+and against Candle, and fails when the packed path computes otherwise (checked by changing `<` into `≤` in it).
 Candle keeps its booleans as numbers on its device.
 
 **Relations in the language (Language.md 8.19).** `R · S` of two operands in 𝔹 is `TtRelationProduct`, `R⁺` is
@@ -151,9 +157,9 @@ breadth-first search), and the examples of 8.19, on Reference, Faer and Candle.
 
 ## 7. Not yet done
 
-- **Comparisons and quantifiers.** `TtTensorGt` and the other comparisons still give numbers, packed at the first
-  logical operation; the quantifiers over finite sets (`TtForAll`, the counts of ∃!) and `TpSubset` follow the
-  operations the compiler writes for them, packed where those are logical operations.
+- **Counts.** The comparisons, ∃ and ∀ are packed; the count of ∃! and `|S|` are `Σ 𝟙(…)`, whose 𝟙 still takes the
+  numbers 1 and 0 before the sum. A sum of an indicator of a packed operand could be the population count of its
+  words.
 - **Persistence** is done (BM5): `.bits` files read by `where in` and written for large boolean results, with the
   seed values `TCntBoolBitmap` and `TaeBoolPacked` (docs/BooleanBufferContract.md, section 7).
 - **Benchmarks** through the server (docs/BooleanBenchmarks.md, measure 7).

@@ -1729,3 +1729,20 @@ entities stay as they are (BM6).
 | Lints | `CatalogTime.js:5` (catalog agent) | open, reported |
 | moqui-math, mantle-compliance | 276/276, 123/123 | PASS |
 | moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |
+
+## Comparisons in the boolean kernel
+
+[BooleanAlgebra.md](BooleanAlgebra.md) section 6. The evaluator of Reference and Faer gives the bits of a comparison of
+two arrays of one shape, or of an array and a number, directly, so a chain that starts with a comparison stays packed
+from its first operation; ∃ and ∀ over it are a look at the words. No change to the language, the records or the
+values.
+
+| Check | Test | Result |
+|---|---|---|
+| The six comparisons, ∃ and ∀ over them, a conjunction of two, a matrix against a number: 1 … 1000 elements, three values of the number, on Reference, Faer and Candle, against their definition | `packed_logic.rs` | PASS |
+| The packed path is the one used: changing `<` into `≤` in it fails the test on Reference | same, by hand | PASS |
+| Crates | math-engines 537, math-lang 121, root 50, math-ir 26, worker-proto 2, math-text 1: 0 failed; `--locked` | PASS |
+| Worker, server, `moqui check` | fake worker, image rebuilt, worker tests, server build, check: rc 0 | PASS |
+| Lints | `CatalogTime.js:5` (catalog agent) | open, reported |
+| moqui-math, mantle-compliance | 276/276, 123/123 | PASS |
+| moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |

@@ -147,3 +147,62 @@ fn chains_of_logical_operations_agree_with_their_definition_on_every_engine() {
         }
     }
 }
+
+const COMPARISONS: &str = "definition Compared : LinearAlgebra
+  let N be a set
+  let a, b ∈ ℝ^N
+  let s ∈ ℝ
+  let M ∈ ℝ^{3×N}
+  lt ≔ a < b
+  le ≔ a ≤ b
+  gt ≔ a > s
+  ge ≔ s ≥ b
+  eq ≔ a = b
+  ne ≔ a ≠ 0
+  some ≔ any(a ≥ b)
+  every ≔ ∀ x ∈ N: a_x ≥ −1
+  both ≔ (a < b) ∧ (b ≠ 0)
+  wide ≔ M > 0
+
+model compared ≔ Compared solved by Direct
+";
+
+/// The comparisons packed by the Reference and Faer engines (docs/BooleanAlgebra.md, section 6): of two arrays of one
+/// shape, of an array and a number on either side, ∃ and ∀ over them, and of a matrix, against their definition.
+#[test]
+fn comparisons_agree_with_their_definition_on_every_engine() {
+    let ir = ir_of(COMPARISONS);
+    let request = request();
+    for n in [1usize, 7, 8, 9, 63, 64, 65, 130, 1000] {
+        let (a, b, m) = (numbers(n, 11), numbers(n, 12), numbers(3 * n, 13));
+        for s in [-0.5, 0.0, 0.5] {
+            let mut inputs = Inputs::default();
+            for (name, v) in [("a", &a), ("b", &b)] {
+                inputs.tensors.insert(name.into(), TensorData::new(vec![n], v.clone()).unwrap());
+            }
+            inputs.tensors.insert("M".into(), TensorData::new(vec![3, n], m.clone()).unwrap());
+            inputs.tensors.insert("s".into(), TensorData::new(vec![], vec![s]).unwrap());
+            inputs.sets.insert("N".into(), (0..n).map(|i| format!("m{i}")).collect());
+            let each = |f: &dyn Fn(usize) -> bool| (0..n).map(|i| one(f(i))).collect::<Vec<_>>();
+            for engine in ENGINES {
+                let mut plan = ProviderRegistry::with_builtin_pure_rust()
+                    .get(engine)
+                    .unwrap()
+                    .compile(&ir, &request)
+                    .unwrap_or_else(|e| panic!("{engine}: {}", e.message));
+                let out = plan.execute(&inputs, &RunBudget::new(60, 1 << 30)).unwrap_or_else(|e| panic!("{engine}: {}", e.message));
+                let at = format!("{engine}, n = {n}, s = {s}");
+                assert_eq!(value(&out, "lt"), each(&|i| a[i] < b[i]), "{at}: a < b");
+                assert_eq!(value(&out, "le"), each(&|i| a[i] <= b[i]), "{at}: a ≤ b");
+                assert_eq!(value(&out, "gt"), each(&|i| a[i] > s), "{at}: a > s");
+                assert_eq!(value(&out, "ge"), each(&|i| s >= b[i]), "{at}: s ≥ b");
+                assert_eq!(value(&out, "eq"), each(&|i| a[i] == b[i]), "{at}: a = b");
+                assert_eq!(value(&out, "ne"), each(&|i| a[i] != 0.0), "{at}: a ≠ 0");
+                assert_eq!(value(&out, "some"), vec![one((0..n).any(|i| a[i] >= b[i]))], "{at}: ∃");
+                assert_eq!(value(&out, "every"), vec![one((0..n).all(|i| a[i] >= -1.0))], "{at}: ∀");
+                assert_eq!(value(&out, "both"), each(&|i| a[i] < b[i] && b[i] != 0.0), "{at}: a < b ∧ b ≠ 0");
+                assert_eq!(value(&out, "wide"), m.iter().map(|x| one(*x > 0.0)).collect::<Vec<_>>(), "{at}: M > 0");
+            }
+        }
+    }
+}

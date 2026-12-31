@@ -2402,6 +2402,11 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 }
                 Ok(self.bits.get(of).map(|b| Fast::Value(Tens::scalar(boolean(b.any())))))
             }
+            // a comparison of two arrays of one shape, or of an array and a number: its bits directly, without the
+            // numbers 1 and 0 (docs/BooleanAlgebra.md, section 6)
+            "TtTensorEq" | "TtTensorNe" | "TtTensorLt" | "TtTensorLe" | "TtTensorGt" | "TtTensorGe" => {
+                self.packed_comparison(&ttype, &ops, &wrap)
+            }
             // the boolean semiring (Language.md 8.19): always packed, out of line so that this frame, on the path of
             // nested evaluations, stays small
             "TtRelationProduct" => self.relation_product(&ops, &wrap).map(|b| Some(Fast::Bits(b))),
@@ -2410,6 +2415,47 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             }
             _ => Ok(None),
         }
+    }
+
+    /// `a < b` and the other comparisons, packed: the same values as `node` (equality and order at the point, a
+    /// value that is not one at a point refused alike); `None` for two numbers, or two arrays of different shapes that
+    /// `node` broadcasts.
+    #[inline(never)]
+    fn packed_comparison(&mut self, ttype: &str, ops: &[OperandRef], wrap: &dyn Fn(Text) -> MathError) -> Result<Option<Fast<T>>, MathError> {
+        let (Some(l), Some(r)) = (Self::role(ops, |r| r.contains("Left")).cloned(), Self::role(ops, |r| r.contains("Right")).cloned()) else {
+            return Ok(None);
+        };
+        let a = self.operand(&l)?;
+        let b = self.operand(&r)?;
+        let shape = match (a.shape.is_empty(), b.shape.is_empty()) {
+            (true, true) => return Ok(None),
+            (false, true) => a.shape.clone(),
+            (true, false) => b.shape.clone(),
+            (false, false) if a.shape == b.shape => a.shape.clone(),
+            _ => return Ok(None),
+        };
+        let n: usize = shape.iter().product();
+        let at = |t: &Tens<T>, i: usize| if t.shape.is_empty() { 0 } else { i };
+        let mut elements = Vec::with_capacity(n);
+        for i in 0..n {
+            let (x, y) = (&a.data[at(&a, i)], &b.data[at(&b, i)]);
+            let v = match ttype {
+                "TtTensorEq" => decided(x.equals(y)),
+                "TtTensorNe" => decided(x.equals(y)).map(|e| !e),
+                _ => {
+                    let (x, y) = (point(x).map_err(wrap)?, point(y).map_err(wrap)?);
+                    Ok(match ttype {
+                        "TtTensorLt" => x < y,
+                        "TtTensorLe" => x <= y,
+                        "TtTensorGt" => x > y,
+                        _ => x >= y,
+                    })
+                }
+            };
+            elements.push(v.map_err(wrap)?);
+        }
+        let axes = shape.iter().map(|d| Universe::indices(*d)).collect();
+        BoolArray::from_elements(axes, elements).map(|b| Some(Fast::Bits(b))).map_err(wrap)
     }
 
     /// `R · S` of relations or subsets in 𝔹 (Language.md 8.19), a vector one row on the left and one column on the right.
