@@ -140,10 +140,19 @@ checksum computed again after the change, so that the check it is about is reach
 The fixtures were written once and are frozen; both checks read them and compare them with `expected.json`, each with
 its own decoder. A consumer adds its own check of the same files before it relies on its reader.
 
-## 7. Open in this draft
+## 7. In moqui-math (BM5)
 
-- Where the payload lives: `VectorContent`, `MatrixContent`, `TensorContent` (`contentLocation`, `arrayChecksum`,
-  `arrayEncodingEnumId`, `manifestLocation`) until BM6 decides between them and the framework's content storage; the
-  `arrayEncodingEnumId` of this format is to be added to the seed with BM5.
+- **Where the payload lives.** In the content entities as they are (`VectorContent`, `MatrixContent`, `TensorContent`;
+  BM6 decided no change): a `.bits` file has `contentTypeEnumId="TCntBoolBitmap"` and
+  `arrayEncodingEnumId="TaeBoolPacked"` (this format, version 1), its manifest the file `<file>.json` beside it.
+- **Reading** (Language.md 8.6): `R ← "r.bits"` in a `where in "dir" verified by "manifest"` of a symbol of 𝔹. The
+  directory's manifest checks both files; the buffer is then read by the checks of section 3, `BB008` within the
+  setting `max-tensor-bytes`. An axis over a set the model knows must carry its members' digest. A failure is `E020`
+  with the code of the check.
+- **Writing** (Language.md 11.1): a result of 𝔹 above `inline-result-bytes` is a `.bits` file and its `.json`, the
+  axes over sets with their members' digest; `MathModelRun.results` gives `location`, `manifest`, `shape`, `dtype`
+  `bool` and the payload's `sha256`.
+
+## 8. Open in this draft
+
 - Sparse forms (roaring) and compression: a later `encoding`, after the benchmarks of BM7.
-- The reader's limit of `BB008`: a setting of the reading component, as the other run budgets.

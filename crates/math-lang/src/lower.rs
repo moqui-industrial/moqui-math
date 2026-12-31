@@ -9769,6 +9769,20 @@ impl<'a> Lowerer<'a> {
                         }
                         let ctype = match ext {
                             "safetensors" => Some("TCntSafTen".to_string()),
+                            // a boolean buffer of docs/BooleanBufferContract.md, for a symbol of 𝔹 only (BM5)
+                            "bits" => {
+                                if !matches!(sym.elem, Elem::Bool) {
+                                    self.error(
+                                        codes::SAFETENSORS_NAME,
+                                        text!(
+                                            "`${file}` is a boolean buffer: it is for a symbol of 𝔹, and `${symbol}` is not one",
+                                            file = location,
+                                            symbol = sym_name
+                                        ),
+                                    );
+                                }
+                                Some("TCntBoolBitmap".to_string())
+                            }
                             _ => self.enum_name("TensorContentType", &cap),
                         };
                         let mut a: Attrs = vec![
@@ -9778,6 +9792,9 @@ impl<'a> Lowerer<'a> {
                         ];
                         a.extend(name.clone().map(|n| ("contentKey", n)));
                         a.extend(manifest.clone().map(|k| ("manifestLocation", k)));
+                        if ext == "bits" {
+                            a.push(("arrayEncodingEnumId", "TaeBoolPacked".to_string()));
+                        }
                         a.extend(ctype.map(|c| ("contentTypeEnumId", c)));
                         self.push(entity, &oid, a);
                     }

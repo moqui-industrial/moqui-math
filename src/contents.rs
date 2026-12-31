@@ -457,6 +457,12 @@ pub fn load(
                     value: format!("sha256:{sha}"),
                 }),
             }
+            // a boolean buffer of docs/BooleanBufferContract.md, with its manifest beside it (BM5)
+            if a.get("contentTypeEnumId").map(String::as_str) == Some("TCntBoolBitmap") {
+                let value = bits(ir, k, object, attrs, symbol, location, &bytes, a.get("manifestLocation"), &manifests, &read, max_bytes)?;
+                loaded.tensors.push((symbol.clone(), value));
+                continue;
+            }
             let decl = declared(attrs.and_then(|o| o.get("dataTypeEnumId")).map(String::as_str));
             let element = match tensor {
                 Some(name) => match safetensors_element(&bytes, name) {
@@ -521,6 +527,100 @@ pub fn load(
         }
     }
     Ok(loaded)
+}
+
+/// A `.bits` file (Language.md 8.6, BM5): its manifest `<file>.json` checked by the directory's manifest, the buffer
+/// read by the checks of the contract (`E020` with their code), its axes over known sets with their members' digest.
+#[allow(clippy::too_many_arguments)]
+fn bits(
+    ir: &MathIr,
+    k: &Kind,
+    object: &str,
+    attrs: Option<&BTreeMap<String, String>>,
+    symbol: &str,
+    location: &str,
+    bytes: &[u8],
+    manifest_location: Option<&String>,
+    manifests: &BTreeMap<String, HashMap<String, String>>,
+    read: &dyn Fn(&str) -> Result<Vec<u8>, MathError>,
+    max_bytes: usize,
+) -> Result<TensorData, MathError> {
+    use math_engines::boolean::{BoolArray, Universe};
+    let untrusted = |message: math_text::Text| MathError::coded("E020", message, object);
+    let decl = declared(attrs.and_then(|o| o.get("dataTypeEnumId")).map(String::as_str));
+    if decl.0 != 'b' {
+        return Err(MathError::coded(
+            "E021",
+            text!(
+                "${record}: ${location} is a boolean buffer, ${symbol} is ${declared}",
+                record = object,
+                location,
+                symbol,
+                declared = type_name(decl)
+            ),
+            object,
+        ));
+    }
+    let Some(key) = manifest_location.filter(|k| !k.is_empty()) else {
+        return Err(untrusted(text!(
+            "${record}: ${location} is a boolean buffer without a directory manifest that checks it and its manifest",
+            record = object,
+            location
+        )));
+    };
+    let side = format!("{location}.json");
+    let side_bytes = read(&side)?;
+    let dir = Path::new(key).parent().unwrap_or(Path::new(""));
+    let name = Path::new(&side).strip_prefix(dir).unwrap_or(Path::new(&side)).to_string_lossy().to_string();
+    let found = sha256_hex(&side_bytes);
+    match manifests.get(key).and_then(|m| m.get(&name)) {
+        None => {
+            return Err(untrusted(text!("${record}: ${location} is not in its manifest ${manifest}", record = object, location = side, manifest = key)));
+        }
+        Some(expected) if *expected != found => {
+            return Err(untrusted(text!(
+                "${record}: ${location} has sha256 ${found}, its manifest ${manifest} says ${expected}",
+                record = object,
+                location = side,
+                found,
+                manifest = key,
+                expected
+            )));
+        }
+        Some(_) => {}
+    }
+    let manifest: serde_json::Value = serde_json::from_slice(&side_bytes)
+        .map_err(|problem| untrusted(text!("${record}: ${location} is not JSON: ${problem}", record = object, location = side, problem)))?;
+    let array = BoolArray::decode(&manifest, bytes, None, max_bytes as u64).map_err(|f| {
+        untrusted(text!("${record}: ${location}: ${code} ${reason}", record = object, location, code = f.code, reason = f.reason))
+    })?;
+    // the axes over sets whose members the model knows carry their digest: another revision of a set is refused
+    let id = object.to_string();
+    let parent = ir.entities.get(k.object_entity).and_then(|m| m.get(&id)).and_then(|o| o.get(k.parent)).cloned();
+    let domains = match math_engines::indexing::axes(ir, k.object_entity, &id)? {
+        Some(d) => Some(d),
+        None => match &parent {
+            Some(p) => math_engines::indexing::axes(ir, k.object_entity, p)?,
+            None => None,
+        },
+    };
+    for (axis, domain) in domains.iter().flatten().enumerate() {
+        let Some(members) = math_engines::indexing::members(ir, domain)? else { continue };
+        let want = Universe::of(&members).map_err(|reason| untrusted(reason))?;
+        let given = array.axes().get(axis);
+        if given.map(Universe::size) != Some(want.size()) || given.and_then(Universe::member_digest) != want.member_digest() {
+            return Err(untrusted(text!(
+                "${record}: ${location}: BB006 axis ${axis} runs over other members than ${symbol}'s set, or has no member digest",
+                record = object,
+                location,
+                axis,
+                symbol
+            )));
+        }
+    }
+    let shape = array.shape();
+    let data = array.to_bools().into_iter().map(|b| if b { 1.0 } else { 0.0 }).collect();
+    TensorData::new(shape, data).map_err(|problem| untrusted(text!("${record}: ${location}: ${problem}", record = object, location, problem)))
 }
 
 #[cfg(test)]
@@ -868,5 +968,79 @@ mod tests {
         let outside = MathIr::from_seed_xml(&graph_ir("").to_seed_xml().replace("g/m.onnx", "../m.onnx")).unwrap();
         let e = graphs(&outside, &root, 1 << 20).unwrap_err();
         assert_eq!(e.code, Some("E020"), "{}", e.message);
+    }
+
+    /// BM5: `R ← "r.bits"` of a symbol of 𝔹 over sets is read by the contract's checks, its manifest checked by the
+    /// directory's manifest, its axes by the digest of the set's members (Language.md 8.6).
+    #[test]
+    fn a_boolean_buffer_is_read_by_the_checks_of_its_contract() {
+        use math_engines::boolean::{BoolArray, Universe};
+        use math_lang::vocab::seed::SeedVocabulary;
+        let vocab = SeedVocabulary::load_from_component_dir(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let text = |file: &str, elem: &str| {
+            format!(
+                "definition Reach : LinearAlgebra\n  let A = {{a, b, c}}\n  let R ∈ {elem}^{{A×A}}\n  n ≔ Σ_{{x ∈ A}} Σ_{{y ∈ A}} R_{{x,y}}\n\n\
+                 model m ≔ Reach solved by Direct\n  where in \"d/\" verified by \"manifest.json\":\n    R ← \"{file}\"\n"
+            )
+        };
+        let ir_of = |src: &str| match math_lang::translate(src, "r.math", &vocab, &math_lang::Options::default()) {
+            Ok(t) => Ok(MathIr::from_seed_xml(&t.xml).unwrap()),
+            Err(d) => Err(d),
+        };
+        // 1 → 2, 2 → 3 over A = {a, b, c}
+        let write = |name: &str, members: &[&str], corrupt: Option<&dyn Fn(&mut serde_json::Value, &mut Vec<u8>)>, listed: bool| {
+            let root = std::env::temp_dir().join(format!("moqui-math-bits-{}-{name}", std::process::id()));
+            let dir = root.join("d");
+            std::fs::create_dir_all(&dir).unwrap();
+            let u = Universe::of(members).unwrap();
+            let mut bits = vec![false; 9];
+            bits[1] = true;
+            bits[5] = true;
+            let (mut manifest, mut payload) = BoolArray::from_elements(vec![u.clone(), u], bits).unwrap().encode();
+            if let Some(f) = corrupt {
+                f(&mut manifest, &mut payload);
+            }
+            let side = manifest.to_string();
+            std::fs::write(dir.join("r.bits"), &payload).unwrap();
+            std::fs::write(dir.join("r.bits.json"), &side).unwrap();
+            let mut checksums = serde_json::json!({ "r.bits": sha256_hex(&payload) });
+            if listed {
+                checksums["r.bits.json"] = serde_json::Value::String(sha256_hex(side.as_bytes()));
+            }
+            std::fs::write(dir.join("manifest.json"), serde_json::json!({ "checksums": checksums }).to_string()).unwrap();
+            root
+        };
+        let ir = ir_of(&text("r.bits", "𝔹")).unwrap_or_else(|d| panic!("{d:?}"));
+        let content = ir.entities["moqui.math.TensorContent"].values().next().unwrap();
+        assert_eq!(content.get("contentTypeEnumId").map(String::as_str), Some("TCntBoolBitmap"));
+        assert_eq!(content.get("arrayEncodingEnumId").map(String::as_str), Some("TaeBoolPacked"));
+        let root = write("ok", &["a", "b", "c"], None, true);
+        let loaded = load(&ir, "m", &Inputs::default(), &root, 1 << 20).unwrap_or_else(|e| panic!("{}", e.message));
+        let by: HashMap<_, _> = loaded.tensors.into_iter().collect();
+        assert_eq!(by["R"].shape, vec![3, 3]);
+        assert_eq!(by["R"].data, vec![0., 1., 0., 0., 0., 1., 0., 0., 0.]);
+        let refused = |root: &Path, says: &str| {
+            let e = load(&ir, "m", &Inputs::default(), root, 1 << 20).unwrap_err();
+            assert_eq!(e.code, Some("E020"), "{says}: {}", e.message);
+            assert!(e.message.to_string().contains(says), "{says}: {}", e.message);
+            let _ = std::fs::remove_dir_all(root);
+        };
+        // another revision of the set: same size, other members
+        refused(&write("digest", &["a", "c", "b"], None, true), "BB006");
+        // the manifest beside it is not checked by the directory's manifest
+        refused(&write("listed", &["a", "b", "c"], None, false), "r.bits.json is not in its manifest");
+        // a padding bit set, its checksum written again so that the padding is reached
+        let pad = |m: &mut serde_json::Value, p: &mut Vec<u8>| {
+            p[0] |= 0x80;
+            m["payloadChecksum"] = serde_json::Value::String(format!("sha256:{}", sha256_hex(p)));
+        };
+        refused(&write("pad", &["a", "b", "c"], Some(&pad), true), "BB004");
+        // a payload that is not its checksum's
+        let flip = |_: &mut serde_json::Value, p: &mut Vec<u8>| p[1] ^= 1;
+        refused(&write("sum", &["a", "b", "c"], Some(&flip), true), "BB005");
+        // a .bits file for a symbol of ℝ
+        let d = ir_of(&text("r.bits", "ℝ")).unwrap_err();
+        assert!(d.iter().any(|d| d.code == "M028" && d.message.contains("boolean buffer")), "{d:?}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

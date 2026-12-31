@@ -154,6 +154,6 @@ breadth-first search), and the examples of 8.19, on Reference, Faer and Candle.
 - **Comparisons and quantifiers.** `TtTensorGt` and the other comparisons still give numbers, packed at the first
   logical operation; the quantifiers over finite sets (`TtForAll`, the counts of ∃!) and `TpSubset` follow the
   operations the compiler writes for them, packed where those are logical operations.
-- **Persistence.** A boolean Vector, Matrix or Tensor content written in the contract's form needs an
-  `arrayEncodingEnumId` value for it (BM5); the content entities stay as they are (docs/ContentArchitecture.md, decided).
+- **Persistence** is done (BM5): `.bits` files read by `where in` and written for large boolean results, with the
+  seed values `TCntBoolBitmap` and `TaeBoolPacked` (docs/BooleanBufferContract.md, section 7).
 - **Benchmarks** through the server (docs/BooleanBenchmarks.md, measure 7).

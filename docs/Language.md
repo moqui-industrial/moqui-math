@@ -1743,8 +1743,10 @@ solving methods of `MoquiConf.xml` (8.6).
   `Ω = [a, b] × …` values the bounds of the box; `(n_x, n_y) = (20, 20)` values each symbol.
 - `where in "dir" verified by "manifest": s ← "file"` makes the new object `<model>_<s>` with a content record
   (`VectorContent`, `MatrixContent`, `TensorContent`) of the same id: `contentLocation` = dir + file,
-  `contentTypeEnumId` from the extension (`.npy` → `TCntNpy`, `.safetensors` → `TCntSafTen`), `manifestLocation` =
-  dir + manifest, and for a `.safetensors` file `contentKey` = the name of the tensor in it. The translator does not
+  `contentTypeEnumId` from the extension (`.npy` → `TCntNpy`, `.safetensors` → `TCntSafTen`, `.bits` →
+  `TCntBoolBitmap` with `arrayEncodingEnumId="TaeBoolPacked"`), `manifestLocation` = dir + manifest, and for a
+  `.safetensors` file `contentKey` = the name of the tensor in it. A `.bits` file is for a symbol of 𝔹 only (`M028`
+  otherwise). The translator does not
   read the manifest nor the file: `arrayChecksum` is filled and checked by the server before a run (T7.2).
   `{ℓ}` in a file name or a tensor name is the value of `ℓ`.
 - At the run (T7.2), before the engine, the server reads each content record of the model whose object the `inputs` do
@@ -1777,6 +1779,15 @@ solving methods of `MoquiConf.xml` (8.6).
   each tensor read from it), and read once for all its tensors of the run. The value is the tensor named by
   `contentKey`; a name the file does not have is `E020`. Its element type is its `dtype`: `F64`, `F32`, `F16`,
   `BF16` are floating point of 64, 32, 16 and 16 bits, `I64` and `I32` integers; another is `E021`.
+  A `.bits` file is a boolean array in the form of docs/BooleanBufferContract.md (BM5): its rows packed LSB0, its
+  manifest of that contract the file `<file>.json` beside it. Both files are in the directory's manifest and checked
+  by it, as any data file; the file's `arrayChecksum` is the sha256 of the `.bits` file. The buffer is then read by
+  the checks of the contract, in their order: version, layout, shape, size within `max-tensor-bytes` before any
+  allocation, length, payload checksum, padding, axes. On an axis over a set whose members the model knows, the
+  buffer's member digest (of the contract) must be the one of those members in their order: another revision of the set, or an axis
+  without a digest, is refused (two masks are never combined because they have the same length). A failure is `E020`
+  with the contract's code (`BB001` … `BB008`); a `.bits` file for an object that is not `DtBool`, `E021`. The
+  shape is then checked as an input's (`E003`), and the elements are 0 and 1.
   A model run by the worker keeps the values read in its resident plan: the next run of the same model, with the same
   files to read and the same manifests, does not read them again (`docs/Worker.md`, Resident plans).
 - `starting from p = 1, e = 1` is the `Vector` `<model>_InitialPoint` over the unknowns in their order; a symbol in the
@@ -3068,9 +3079,10 @@ containers remain lightweight and reusable. In practice:
 
 A description written better, or the name of a definition (the quoted text of its header), is not part of the
 computation: changing it alone leaves the earlier results usable (`modelHashVersion` 2, 11.2).
-Above `inline-result-bytes` (64 KiB by default, measured in the engine’s f64 buffer), the values are a `.npy` file named by a `VectorContent`, `MatrixContent` or `TensorContent`. These records are
+Above `inline-result-bytes` (64 KiB by default, measured in the engine’s f64 buffer), the values are a `.npy` file named by a `VectorContent`, `MatrixContent` or `TensorContent`; a result of 𝔹 (`DtBool`) is a `.bits` file of docs/BooleanBufferContract.md instead, with its manifest `<file>.json` beside it, `contentTypeEnumId="TCntBoolBitmap"`, `arrayEncodingEnumId="TaeBoolPacked"` and `manifestLocation` the `.json`, its axes over sets carrying the member digest of their members (BM5): 8 elements a byte instead of one. These records are
 the run's own (`<runId>_Out_<n>`): no record of the model names them, nor do they name one that a `replace` deletes.
-`MathModelRun.results` has for each symbol that field with the id, and the `shape`. Runs recorded before this rule have a
+`MathModelRun.results` has for each symbol that field with the id, and the `shape` (for a `.bits` file also its
+`manifest` location and `dtype` `bool`). Runs recorded before this rule have a
 `Tensor` for every result, and stay as they are.
 
 File-backed tensors retain the declared type in the record, response and NPY header. The writer supports

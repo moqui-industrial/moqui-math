@@ -723,6 +723,23 @@ pub(crate) fn run_event(ec: &ExecutionContext, run_id: &str, seq: i64, event: &s
     Ok(())
 }
 
+/// The buffer of a boolean result and its manifest (docs/BooleanBufferContract.md, BM5): an axis over a set the run
+/// has carries the digest of its members, the others are positions; an element other than 0 or 1 is refused.
+fn bool_buffer(what: &Declared, t: &math_engines::tensor::TensorData) -> Result<(serde_json::Value, Vec<u8>), math_text::Text> {
+    use math_engines::boolean::{BoolArray, Universe};
+    let axes = (0..t.shape.len())
+        .map(|k| match what.set_axis(t, k) {
+            Some(axis) => Universe::of(&axis.members),
+            None => Ok(Universe::indices(t.shape[k])),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if let Some(v) = t.data.iter().find(|v| **v != 0.0 && **v != 1.0) {
+        return Err(text!("a boolean other than 0 or 1: ${value}", value = v));
+    }
+    let array = BoolArray::from_elements(axes, t.data.iter().map(|v| *v == 1.0))?;
+    Ok(array.encode())
+}
+
 /// The `TensorAxis` of a run's result `record` (Language.md 11.1), and its indexing system: an axis over a set names
 /// the set's type only, never a group: the members are the model's while the run's `modelHash` is its model's, and a
 /// model written again without them is not held by its past results. The others are positional.
@@ -1583,6 +1600,37 @@ pub(crate) fn run(
                 }
             }
             results.insert(name.clone(), tensor_value(t));
+        } else if what.element_type(t) == "DtBool" {
+            // a boolean result: a buffer of docs/BooleanBufferContract.md and its manifest beside it (BM5)
+            let (manifest, payload) = bool_buffer(&what, t).map_err(|problem| fail(text!("result ${name}: ${problem}", name, problem)))?;
+            let manifest = serde_json::to_vec(&manifest).map_err(|e| fail(text!("result ${name}: ${problem}", name, problem = e)))?;
+            let sha = sha256_hex(&payload);
+            let file_name = format!("{record}.bits");
+            for (file, bytes) in [(file_name.clone(), &payload), (format!("{file_name}.json"), &manifest)] {
+                std::fs::write(run_dir.join(&file), bytes).map_err(|e| fail(text!("result ${name}: ${problem}", name, problem = e)))?;
+                files.push(run_dir.join(&file));
+            }
+            let location = format!("{run_id}/{file_name}");
+            let (entity, key) = kind.content.expect("an array: a number is never in a file");
+            write(
+                entity,
+                &[
+                    (key, Value::string(&record)),
+                    (kind.id, Value::string(&record)),
+                    ("contentLocation", Value::string(&location)),
+                    ("manifestLocation", Value::string(format!("{location}.json"))),
+                    ("contentTypeEnumId", Value::string("TCntBoolBitmap")),
+                    ("arrayEncodingEnumId", Value::string("TaeBoolPacked")),
+                    ("arrayChecksum", Value::string(format!("sha256:{sha}"))),
+                ],
+            )?;
+            let mut m = ValueMap::default();
+            m.insert("location".into(), Value::string(&location));
+            m.insert("manifest".into(), Value::string(format!("{location}.json")));
+            m.insert("shape".into(), Value::List(t.shape.iter().map(|d| Value::I64(*d as i64)).collect()));
+            m.insert("dtype".into(), Value::string("bool"));
+            m.insert("sha256".into(), Value::string(&sha));
+            results.insert(name.clone(), Value::Map(m));
         } else {
             let (data, dtype) = math_engines::tensor::write_typed_npy(t, what.element_type(t)).map_err(LibError::new)?;
             let sha = sha256_hex(&data);

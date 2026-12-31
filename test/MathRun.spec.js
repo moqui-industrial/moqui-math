@@ -367,12 +367,32 @@ feature("the inline limit changes the representation of a boolean result and pre
         const result = JSON.parse(ec.entity.find("moqui.math.MathModelRun")
             .condition("mathModelRunId", file.mathModelRunId).useCache(false).one().results)
         const tensor = ec.entity.find("moqui.math.Tensor").condition("tensorId", result.b.tensorId).useCache(false).one()
-        return { inline, file, tensor }
+        // BM5: above the limit a boolean result is a buffer of docs/BooleanBufferContract.md, its manifest beside it
+        const content = ec.entity.find("moqui.math.TensorContent").condition("tensorId", result.b.tensorId).useCache(false).one()
+        const manifest = JSON.parse(ec.resource.getLocationReference("runtime://math/runs/" + content.manifestLocation).getText())
+        // over a set its axis carries the digest of the members
+        const OVER = "definition OverJ : LinearAlgebra\n  let J = {p, q, r}\n  let v ∈ ℝ^J\n  b ≔ v ≤ 1\n\nmodel over_j ≔ OverJ solved by Reference\n"
+        const overJ = withConf("moqui-math@inline-result-bytes", "8", () =>
+            call("moqui.math.MathServices.run#MathModel", { text: OVER, persist: true, replace: true, inputs: { v: [1, 2, 0] }, outputs: ["b"] }))
+        const setManifest = JSON.parse(ec.resource.getLocationReference("runtime://math/runs/" + overJ.results.b.manifest).getText())
+        return { inline, file, tensor, content, manifest, overJ, setManifest }
     },
-    then({ inline, file, tensor }) {
+    then({ inline, file, tensor, content, manifest, overJ, setManifest }) {
         JSON.stringify(inline.results.b) == "[1,0]"
         file.results.b.dtype == "bool"
         tensor.dataTypeEnumId == "DtBool"
+        file.results.b.location.endsWith(".bits")
+        content.contentTypeEnumId == "TCntBoolBitmap"
+        content.arrayEncodingEnumId == "TaeBoolPacked"
+        content.arrayChecksum == "sha256:4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+        JSON.stringify(manifest.shape) == "[2]"
+        manifest.rowStrideBytes == 1
+        manifest.payloadChecksum == content.arrayChecksum
+        manifest.axes[0].memberDigest === undefined
+        // (1, 0, 1) is the byte 0x05
+        overJ.results.b.sha256 == "e77b9a9ae9e30b0dbdb6f510a264ef9de781501d7b6b92ae89eb059c5ab743db"
+        setManifest.payloadChecksum == "sha256:" + overJ.results.b.sha256
+        setManifest.axes[0].memberDigest == "sha256:e895d746d50fd0a74331119ea43d7a9606fa09800dcd98e74c46552d817abc5c"
     }
 })
 

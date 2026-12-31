@@ -1709,3 +1709,23 @@ arithmetic. No entity, no field, no seed value.
 | Lints | `CatalogTime.js:5` (catalog agent) | open, reported |
 | moqui-math, mantle-compliance | 276/276, 123/123 | PASS |
 | moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |
+
+## BM5: boolean buffers read and written as contents
+
+[Language.md](Language.md) 8.6 and 11.1, [BooleanBufferContract.md](BooleanBufferContract.md) section 7. A `.bits`
+file is a boolean array in the contract's form, its manifest `<file>.json` beside it: read by `where in … verified by`
+for a symbol of 𝔹, written for a result of 𝔹 above `inline-result-bytes` (8 elements a byte instead of one). Two
+seed values, `TCntBoolBitmap` (`TensorContentType`) and `TaeBoolPacked` (`TensorArrayEncoding`); the content
+entities stay as they are (BM6).
+
+| Check | Test | Result |
+|---|---|---|
+| `R ← "r.bits"` translates to `TCntBoolBitmap` and `TaeBoolPacked`; for a symbol of ℝ it is `M028` | `contents.rs` | PASS |
+| The buffer is read with its shape and bits; another order of the set's members (same size), a manifest not checked by the directory's, a padding bit, a payload that is not its checksum's are `E020` with the contract's code | same | PASS |
+| A boolean result over the limit is `.bits` + `.json`: content record, checksum, shape, stride; over J = {p, q, r} its axis has the digest of p, q, r and (1, 0, 1) is the byte 0x05 | `MathRun.spec.js` | PASS |
+| Italian messages | the 8 new ones in mr-l10n; untranslated at the baseline of 20 | PASS |
+| Crates | math-engines 536, math-lang 111, root 50, math-ir 26, worker-proto 2, math-text 1: 0 failed; `--locked` (math-lang after rewording two mentions of the manifest's field in Language.md, which its document check read as an entity field) | PASS |
+| Worker, server, `moqui check` | fake worker, image rebuilt, worker tests, server build, check: rc 0 | PASS |
+| Lints | `CatalogTime.js:5` (catalog agent) | open, reported |
+| moqui-math, mantle-compliance | 276/276, 123/123 | PASS |
+| moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |

@@ -916,12 +916,14 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration enumId="TCntArrowIpc" enumCode="ArrowIpc" description="Arrow IPC Stream" enumTypeId="TensorContentType"/>
             <moqui.basic.Enumeration enumId="TCntCBOR" enumCode="Cbor" description="CBOR Encoded Dense Tensor" enumTypeId="TensorContentType"/>
             <moqui.basic.Enumeration enumId="TCntManifest" enumCode="Manifest" description="External Manifest / Metadata File" enumTypeId="TensorContentType"/>
+            <moqui.basic.Enumeration enumId="TCntBoolBitmap" enumCode="Bits" description="Packed Boolean Buffer (.bits, BooleanBufferContract)" enumTypeId="TensorContentType"/>
 
             <!-- Tensor Array Encoding -->
             <moqui.basic.EnumerationType enumTypeId="TensorArrayEncoding" description="Tensor Array Encoding"/>
             <moqui.basic.Enumeration enumTypeId="TensorArrayEncoding" enumId="TaeJson" description="JSON Numbers"/>
             <moqui.basic.Enumeration enumTypeId="TensorArrayEncoding" enumId="TaeCbor" description="CBOR"/>
             <moqui.basic.Enumeration enumTypeId="TensorArrayEncoding" enumId="TaeMsgPack" description="Message Pack"/>
+            <moqui.basic.Enumeration enumTypeId="TensorArrayEncoding" enumId="TaeBoolPacked" description="Packed Booleans, rows LSB0 byte-aligned (BooleanBufferContract v1)"/>
         </seed-data>
     </entity>
     <!-- Tensor Axis -->
