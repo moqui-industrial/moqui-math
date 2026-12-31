@@ -3608,10 +3608,10 @@ model block ≔ PreLnBlock solved by Direct
 
     #[test]
     fn shapes_that_do_not_fit_are_the_reference_error_not_a_panic() {
-        // the translator accepts `A B` over sets; the shapes, `[2, 3]` and `[4, 2]`, meet only at the run
-        let src = "definition Bad \"Shapes known at the run\" : DeepLearningModel, Inference\n\n  let I, J, K be sets\n  let A ∈ ℝ^{I×J},  B ∈ ℝ^{K×I}\n\n  C ≔ A B\n\nmodel bad ≔ Bad solved by Direct\n  where I = {p, q},  J = {a, b, c},  K = {x, y, z, w}\n";
+        // the translator checks the sets of a product; a position outside its axis is known only at the run
+        let src = "definition Bad \"Positions known at the run\" : LinearAlgebra, Analysis\n  let v ∈ ℝ^3,  k ∈ ℝ^2\n  g ≔ index_select(v; dim = 1, index = k)\n\nmodel bad ≔ Bad solved by Direct\n  where v = (1, 2, 3),  k = (1, 4)\n";
         let ir = ir_of(src);
-        let given = inputs(vec![("A", values(&[2, 3], 1, false)), ("B", values(&[4, 2], 2, false))]);
+        let given = inputs(vec![]);
         let req = PlanRequest {
             defaults: defaults().into_iter().collect(),
             ..Default::default()

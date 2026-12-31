@@ -434,6 +434,34 @@ feature("a boolean result kept as a buffer is an input while its model is unchan
     }
 })
 
+feature("a computed subset kept as a result is an input while its model is unchanged, and is refused after a change (B243)", {
+    when() {
+        login("john.doe")
+        const S = "moqui.math.MathServices."
+        const producer = (formula) => "definition Chosen : LinearAlgebra\n  let J = {p, q, r, s}\n  let v ∈ ℝ^J\n  B ≔ {x ∈ J | " + formula +
+            "}\n\nmodel chosen ≔ Chosen solved by Reference\n"
+        const consumer = "definition Sized : LinearAlgebra\n  let J = {p, q, r, s}\n  let b ∈ 𝔹^J\n  T ≔ {x ∈ J | b_x}\n  n ≔ |T|\n" +
+            "\nmodel sized ≔ Sized solved by Reference\n"
+        const load = (text) => call(S + "load#Math", { text, persist: true, replace: true })
+        const produce = () => call(S + "run#MathModel", { mathModelId: "chosen", inputs: { v: [1, -1, 2, 0] }, outputs: ["B"] })
+        const count = (runId) => call(S + "run#MathModel", { mathModelId: "sized", outputs: ["n"],
+            inputs: { b: { mathModelRunId: runId, symbol: "B" } } }).results.n
+        load(producer("v_x > 0"))
+        load(consumer)
+        const run = produce()
+        const read = count(run.mathModelRunId)
+        load(producer("v_x ≥ 0"))
+        const changed = failure(() => count(run.mathModelRunId))
+        return { run, read, changed, fresh: count(produce().mathModelRunId) }
+    },
+    then({ run, read, changed, fresh }) {
+        JSON.stringify(run.results.B) == "[1,0,1,0]" || JSON.stringify(run.results.B) == "[true,false,true,false]"
+        read == 2
+        String(changed).includes("E031") && String(changed).includes("was changed after the run")
+        fresh == 3
+    }
+})
+
 // "<" before a name or a digit reads as the start of a tag to the check of service parameters: the source is no HTML
 feature("a text that compares with < is a source, not HTML, for every service that takes one", {
     when() {

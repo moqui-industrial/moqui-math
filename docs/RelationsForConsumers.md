@@ -37,6 +37,10 @@ model two_planes ≔ TwoPlanes solved by Direct
 `solved by Direct` runs on Faer; Reference and Candle give the same values. No solver runs: these are products of
 the semiring, computed for every occurrence at once.
 
+The product meets the columns of H and the rows of Y: both are over K, declared once. A relation declared over
+another set with as many members, `Y ∈ 𝔹^{F×R}` with F not K, is refused at the translation (`M004`), as it would pair
+the i-th feature of H with the i-th member of F whatever they are (Language.md 5).
+
 ## 3. Calling it
 
 1. **Once:** `moqui.math.MathServices.load#Math` with the text and `persist: true` (and `replace: true` when it

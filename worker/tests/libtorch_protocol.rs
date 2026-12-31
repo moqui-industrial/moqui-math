@@ -207,10 +207,10 @@ fn linear_relu_runs_through_the_protocol_as_the_reference() {
 #[test]
 fn an_engine_error_names_its_transformation() {
     let dir = run_dir("error");
-    let src = "definition Bad \"Shapes known at the run\" : DeepLearningModel, Inference\n\n  let I, J, K be sets\n  let A ∈ ℝ^{I×J},  B ∈ ℝ^{K×I}\n\n  C ≔ A B\n\nmodel bad ≔ Bad solved by Direct\n  where I = {p, q},  J = {a, b, c},  K = {x, y, z, w}\n";
+    let src = "definition Bad \"Positions known at the run\" : LinearAlgebra, Analysis\n  let v ∈ ℝ^3,  k ∈ ℝ^2\n  g ≔ index_select(v; dim = 1, index = k)\n\nmodel bad ≔ Bad solved by Direct\n  where v = (1, 2, 3),  k = (1, 4)\n";
     let mut w = Worker::start(&dir);
     compile(&mut w, "bad", ir_of(src), &dir);
-    let inputs = write_inputs(&dir, &[("A", values(&[2, 3], 1)), ("B", values(&[4, 2], 2))]);
+    let inputs = write_inputs(&dir, &[]);
     match w.rpc(RequestKind::Execute {
         plan_id: "bad".into(),
         run_dir: dir.to_string_lossy().into_owned(),
@@ -225,8 +225,8 @@ fn an_engine_error_names_its_transformation() {
             transformation_id,
         } => {
             assert_eq!(code, "E014");
-            assert!(message.contains("do not fit the matrix product"), "{message}");
-            assert_eq!(transformation_id.as_deref(), Some("Bad_C"));
+            assert!(!message.is_empty());
+            assert_eq!(transformation_id.as_deref(), Some("Bad_g"), "{message}");
         }
         other => panic!("{other:?}"),
     }

@@ -316,6 +316,13 @@ impl Lowerer<'_> {
     pub(super) fn as_array(&mut self, c: Chi, k: &str) -> Result<ExprAst, Text> {
         let span = self.span;
         match c {
+            // a datum declared in 𝔹 (`{x ∈ K | b_x}` is `b`) is a number in arithmetic: its subset is `b ≠ 0`
+            Chi::Expr(ExprAst::Ident { ref name, .. })
+                if self.d().syms.get(name).is_some_and(|s| s.trans.is_none() && matches!(s.elem, Elem::Bool)) =>
+            {
+                let Chi::Expr(e) = c else { unreachable!("matched above") };
+                Ok(binary(BinOp::Ne, e, number(0.0, span), span))
+            }
             Chi::Expr(e) => Ok(e),
             Chi::All => self.everywhere(k),
             Chi::None => Ok(not(self.everywhere(k)?, span)),
@@ -348,7 +355,7 @@ impl Lowerer<'_> {
         };
         let deeper = || {
             text!(
-                "`${var}`: a quantifier, a sum or an array of several indices inside the body over a subset of ${set} is computed over the whole of ${set} with the membership written in, so the body is defined at every member: no division, `log`, `√`, inverse, power that is not a whole number of 0 or more, or function of the text (Language.md 8.18, B3); written with `${var}` alone it is computed at the members only",
+                "`${var}`: a quantifier, a sum or an array of several indices in the body over a subset of ${set} is computed on all of ${set}, so the body must be defined at every member (Language.md 8.18, B3); with `${var}` alone it is computed at the members only",
                 var = var,
                 set = k
             )
@@ -682,7 +689,7 @@ impl Lowerer<'_> {
         }
         if body.is_some_and(|b| !self.is_total(b)) {
             return Err(text!(
-                "over the pairs of `${set}` the body is computed at every pair of its sets with the membership written in, so it is defined everywhere: no division, `log`, `√`, inverse, power that is not a whole number of 0 or more, or function of the text (Language.md 8.18, B3)",
+                "over the pairs of `${set}` the body is computed at every pair of its sets, so it must be defined everywhere: no division, `log`, `√`, inverse or power that is not a whole number of 0 or more (Language.md 8.18, B3)",
                 set = relation
             ));
         }

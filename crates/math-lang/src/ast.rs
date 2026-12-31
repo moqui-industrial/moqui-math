@@ -35,6 +35,23 @@ pub struct CompositionAst {
     pub occurrence: String,
     pub component: String,
     pub span: Span,
+    /// The inputs of the occurrence bound to a symbol of the definition (Language.md 5, 11.10): the translation checks
+    /// the symbol's sets against the sets each input is declared over.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bound: Vec<BoundInputAst>,
+    /// The sets of the component the occurrence leaves free (`o.A`): the first argument over one gives it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub free: Vec<String>,
+}
+
+/// An input of a component bound to a symbol (`o: x = q`), with the axes of its declaration as the expansion renamed
+/// them (`ℝ^{O×I}` with `I` bound to `J` is `[O, J]`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BoundInputAst {
+    pub input: String,
+    pub argument: String,
+    pub axes: Vec<String>,
+    pub span: Span,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

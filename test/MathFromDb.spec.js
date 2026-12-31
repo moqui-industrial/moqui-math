@@ -203,3 +203,57 @@ feature("a stored model broken by hand fails with its code and names the record:
         ok.results.C[0][0] == 58
     }
 })
+
+feature("a matrix of the database kept sparse runs as its dense form, refuses broken records, and leaves earlier results unused", {
+    when() {
+        login("john.doe")
+        const S = "moqui.math.MathServices."
+        const spread = "definition Spread : LinearAlgebra\n  let M ∈ ℝ^{3×2}\n  let z ∈ ℝ^2\n  let Z ∈ ℝ^{2×2}\n  w ≔ M z\n  W ≔ M Z\n" +
+            "\nmodel spread ≔ Spread solved by Reference\n  where M = [1 0; 0 −2; 0 0]\n"
+        const reader = "definition Reader : LinearAlgebra\n  let u ∈ ℝ^3\n  s ≔ sum(u)\n\nmodel reader ≔ Reader solved by Reference\n"
+        call(S + "load#Math", { text: spread, persist: true, replace: true })
+        call(S + "load#Math", { text: reader, persist: true, replace: true })
+        const run = () => call(S + "run#MathModel", { mathModelId: "spread", inputs: { z: [3, 4], Z: [[1, 0], [0, 1]] }, outputs: ["w"] })
+        const read = (runId) => call(S + "run#MathModel", { mathModelId: "reader", outputs: ["s"],
+            inputs: { u: { mathModelRunId: runId, symbol: "w" } } }).results.s
+        const components = (matrixId) => ec.entity.find("moqui.math.MatrixComponent").condition("matrixId", matrixId).useCache(false)
+        const matrix = (matrixId) => ec.entity.find("moqui.math.Matrix").condition("matrixId", matrixId).useCache(false).one()
+        const dense = run()
+        // kept sparse: the type says it, and the elements that are 0 go
+        matrix("spread_M").set("matrixTypeEnumId", "MtSparse").update()
+        for (const c of components("spread_M").list()) {
+            if (Number(c.realValue) == 0) c.delete()
+        }
+        const left = components("spread_M").count()
+        const sparse = run()
+        // the records the dense run read are no longer there: its result is not an input any more
+        const stale = failure(() => read(dense.mathModelRunId))
+        const fresh = read(sparse.mathModelRunId)
+        const broken = (fields) => {
+            const c = ec.entity.makeValue("moqui.math.MatrixComponent").setAll(Object.assign({ matrixComponentId: "spread_M_extra",
+                matrixId: "spread_M", componentTypeEnumId: "MctSparse", realValue: 5 }, fields)).create()
+            try { return failure(run) } finally { c.delete() }
+        }
+        const twice = broken({ rowIndex: 0, colIndex: 0 })
+        const outside = broken({ rowIndex: 0, colIndex: 2 })
+        components("spread_M").deleteAll()
+        const zero = run()
+        // run#Transformation writes into a sparse record only its elements that are not 0
+        matrix("Spread_W").set("matrixTypeEnumId", "MtSparse").update()
+        call(S + "run#Transformation", { transformationId: "Spread_W", persist: true,
+            inputs: { M: [[1, 0], [0, -2], [0, 0]], Z: [[1, 0], [0, 1]] } })
+        const written = components("Spread_W").list().map(c => [c.rowIndex, c.colIndex, Number(c.realValue)].join(" ")).sort()
+        return { dense, left, sparse, stale, fresh, twice, outside, zero, written }
+    },
+    then({ dense, left, sparse, stale, fresh, twice, outside, zero, written }) {
+        JSON.stringify(dense.results.w) == "[3,-8,0]"
+        left == 2
+        JSON.stringify(sparse.results.w) == "[3,-8,0]"
+        String(stale).includes("E031") && String(stale).includes("was changed after the run")
+        fresh == -5
+        String(twice).includes("E047") && String(twice).includes("Matrix spread_M: the element at (0, 0) is given twice")
+        String(outside).includes("E047") && String(outside).includes("spread_M_extra has colIndex 2, not a whole number in [0, 2)")
+        JSON.stringify(zero.results.w) == "[0,0,0]"
+        JSON.stringify(written) == JSON.stringify(["0 0 1", "1 1 -2"])
+    }
+})

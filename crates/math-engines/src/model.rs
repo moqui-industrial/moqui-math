@@ -1741,55 +1741,98 @@ impl<'a> ModelView<'a> {
             }
         }
         let n: usize = shape.iter().product();
-        let mut data = vec![f64::NAN; n];
+        let sparse = self.kept_sparse(entity, &source)?;
+        let mut data = vec![if sparse { 0.0 } else { f64::NAN }; n];
         let mut imaginary = self.is_complex(entity, id).then(|| vec![0.0; n]);
-        let mut part = |c: &Attrs, i: usize| {
-            if let Some(im) = &mut imaginary {
-                im[i] = num(c, "imaginaryValue").unwrap_or(0.0);
+        let kind = entity.rsplit('.').next().unwrap_or(entity);
+        let (records_of, owner) = match entity {
+            "moqui.math.Vector" => ("moqui.math.VectorComponent", "vectorId"),
+            "moqui.math.Matrix" => ("moqui.math.MatrixComponent", "matrixId"),
+            _ => ("moqui.math.TensorElement", "tensorId"),
+        };
+        // a whole number in [0, limit) or E047, naming the record and the field
+        let index = |rid: &str, c: &Attrs, field: &str, limit: usize| -> Result<usize, MathError> {
+            match num(c, field) {
+                Some(v) if v >= 0.0 && v.fract() == 0.0 && v < limit as f64 => Ok(v as usize),
+                v => Err(MathError::coded(
+                    "E047",
+                    text!(
+                        "${kind} ${id}: ${record} has ${field} ${value}, not a whole number in [0, ${limit})",
+                        kind,
+                        id = source.as_str(),
+                        record = rid,
+                        field,
+                        value = v.map_or_else(|| "–".to_string(), |v| v.to_string()),
+                        limit
+                    ),
+                    id,
+                )),
             }
         };
-        let mut found = 0usize;
-        match entity {
-            "moqui.math.Vector" => {
-                for (_, c) in records(self.ir, "moqui.math.VectorComponent") {
-                    if c.get("vectorId") == Some(&source)
-                        && let (Some(i), Some(v)) = (num(c, "dimensionIndex"), num(c, "realValue"))
-                        && (i as usize) < n
-                    {
-                        data[i as usize] = v;
-                        part(c, i as usize);
-                        found += 1;
+        let mut given: HashMap<usize, &str> = HashMap::new();
+        let mut unvalued: Option<(&str, usize)> = None;
+        let mut elements: Vec<(&str, usize)> = Vec::new();
+        for (rid, c) in records(self.ir, records_of) {
+            if c.get(owner) != Some(&source) {
+                continue;
+            }
+            let at = match entity {
+                "moqui.math.Vector" => index(rid, c, "dimensionIndex", n)?,
+                "moqui.math.Matrix" => {
+                    let (rows, cols) = (shape[0], shape[1]);
+                    index(rid, c, "rowIndex", rows)? * cols + index(rid, c, "colIndex", cols)?
+                }
+                _ => index(rid, c, "linearIndex", n)?,
+            };
+            if let Some(first) = given.insert(at, rid) {
+                let place = match entity {
+                    "moqui.math.Matrix" => format!("({}, {})", at / shape[1], at % shape[1]),
+                    _ => at.to_string(),
+                };
+                return Err(MathError::coded(
+                    "E047",
+                    text!(
+                        "${kind} ${id}: the element at ${place} is given twice, by ${first} and ${second}",
+                        kind,
+                        id = source.as_str(),
+                        place,
+                        first,
+                        second = rid
+                    ),
+                    id,
+                ));
+            }
+            elements.push((rid, at));
+            match num(c, "realValue") {
+                Some(v) => {
+                    data[at] = v;
+                    if let Some(im) = &mut imaginary {
+                        im[at] = num(c, "imaginaryValue").unwrap_or(0.0);
                     }
                 }
-            }
-            "moqui.math.Matrix" => {
-                let cols = shape[1];
-                for (_, c) in records(self.ir, "moqui.math.MatrixComponent") {
-                    if c.get("matrixId") == Some(&source)
-                        && let (Some(r), Some(k), Some(v)) =
-                            (num(c, "rowIndex"), num(c, "colIndex"), num(c, "realValue"))
-                        && (r as usize) * cols + (k as usize) < n
-                    {
-                        data[(r as usize) * cols + k as usize] = v;
-                        part(c, (r as usize) * cols + k as usize);
-                        found += 1;
-                    }
-                }
-            }
-            _ => {
-                for (_, c) in records(self.ir, "moqui.math.TensorElement") {
-                    if c.get("tensorId") == Some(&source)
-                        && let (Some(i), Some(v)) = (num(c, "linearIndex"), num(c, "realValue"))
-                        && (i as usize) < n
-                    {
-                        data[i as usize] = v;
-                        part(c, i as usize);
-                        found += 1;
-                    }
+                None => {
+                    data[at] = f64::NAN;
+                    unvalued.get_or_insert((rid, at));
                 }
             }
         }
-        if found < n {
+        if entity == "moqui.math.Tensor" {
+            self.element_indices(&source, &shape, &elements)?;
+        }
+        if sparse {
+            if let Some((rid, _)) = unvalued {
+                return Err(MathError::coded(
+                    "E015",
+                    text!(
+                        "${kind} ${id}: the element of ${record} has a record and no value: a sparse record gives 0 only to the elements it does not hold",
+                        kind,
+                        id = source.as_str(),
+                        record = rid
+                    ),
+                    id,
+                ));
+            }
+        } else if given.len() < n || unvalued.is_some() {
             let name = sym.map(|s| s.name).unwrap_or_else(|| id.to_string());
             return Err(MathError::coded(
                 "E015",
@@ -1801,6 +1844,102 @@ impl<'a> ModelView<'a> {
             ));
         }
         Ok(TensorData { shape, data, imaginary })
+    }
+
+    /// Whether the elements of a `Matrix` or a `Tensor` of the database are kept sparse (Language.md 8.10): its records
+    /// are the elements that are not 0. Said by `MtSparse` or `TtSparse`, never guessed; a sparse tensor kept in a field
+    /// or with a fill value other than 0 is E047.
+    fn kept_sparse(&self, entity: &str, id: &str) -> Result<bool, MathError> {
+        let Some(a) = self.record(entity, id) else { return Ok(false) };
+        match entity {
+            "moqui.math.Matrix" => Ok(a.get("matrixTypeEnumId").map(String::as_str) == Some("MtSparse")),
+            "moqui.math.Tensor" if a.get("tensorTypeEnumId").map(String::as_str) == Some("TtSparse") => {
+                if let Some(storage) = a.get("storageTypeEnumId").filter(|s| s.as_str() != "TstRowElement") {
+                    return Err(MathError::coded(
+                        "E047",
+                        text!(
+                            "Tensor ${id}: kept as ${storage}, in a field the run does not read: give its elements as TensorElement records",
+                            id,
+                            storage = storage.as_str()
+                        ),
+                        id,
+                    ));
+                }
+                let fill = a.get("fillValueSymbolic").cloned().or_else(|| num(a, "fillValueReal").filter(|v| *v != 0.0).map(|v| v.to_string()));
+                if let Some(fill) = fill {
+                    return Err(MathError::coded(
+                        "E047",
+                        text!(
+                            "Tensor ${id}: its elements without a record would be ${fill}: a sparse tensor gives them 0, and no other value",
+                            id,
+                            fill = fill.as_str()
+                        ),
+                        id,
+                    ));
+                }
+                if let Some(nnz) = num(a, "nnz") {
+                    let count = records(self.ir, "moqui.math.TensorElement").filter(|(_, c)| c.get("tensorId").map(String::as_str) == Some(id)).count();
+                    if nnz != count as f64 {
+                        return Err(MathError::coded(
+                            "E047",
+                            text!("Tensor ${id}: nnz is ${nnz} and it has ${count} elements", id, nnz = nnz.to_string(), count),
+                            id,
+                        ));
+                    }
+                }
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
+    }
+
+    /// The `TensorElementIndex` of the elements of a tensor, where it has them, against their `linearIndex`: one per axis,
+    /// inside its size, and the position in row-major order (E047). An element without them is read by its
+    /// `linearIndex` alone.
+    fn element_indices(&self, tensor: &str, shape: &[usize], elements: &[(&str, usize)]) -> Result<(), MathError> {
+        let wanted: HashMap<&str, usize> = elements.iter().map(|(rid, at)| (*rid, *at)).collect();
+        let mut at: HashMap<&str, Vec<Option<f64>>> = HashMap::new();
+        let mut broken: Option<&str> = None;
+        for (_, a) in records(self.ir, "moqui.math.TensorElementIndex") {
+            let Some(e) = a.get("tensorElementId").map(String::as_str).filter(|e| wanted.contains_key(e)) else { continue };
+            let slots = at.entry(e).or_insert_with(|| vec![None; shape.len()]);
+            match num(a, "axisIndex") {
+                Some(k) if k >= 0.0 && k.fract() == 0.0 && (k as usize) < shape.len() && slots[k as usize].is_none() => {
+                    slots[k as usize] = num(a, "dimensionValue").or(Some(f64::NAN));
+                }
+                _ => {
+                    broken.get_or_insert(e);
+                }
+            }
+        }
+        let fits = |e: &str, slots: &[Option<f64>]| -> bool {
+            let mut li = 0usize;
+            for (v, size) in slots.iter().zip(shape) {
+                match v {
+                    Some(i) if *i >= 0.0 && i.fract() == 0.0 && (*i as usize) < *size => li = li * size + *i as usize,
+                    _ => return false,
+                }
+            }
+            li == wanted[e]
+        };
+        let bad = broken.or_else(|| {
+            let mut ids: Vec<&&str> = at.keys().collect();
+            ids.sort();
+            ids.into_iter().find(|e| !fits(e, &at[**e])).copied()
+        });
+        match bad {
+            Some(e) => Err(MathError::coded(
+                "E047",
+                text!(
+                    "Tensor ${id}: the TensorElementIndex of ${record} do not give its linearIndex ${li}: one per axis, inside its size, in row-major order",
+                    id = tensor,
+                    record = e,
+                    li = wanted[e]
+                ),
+                tensor,
+            )),
+            None => Ok(()),
+        }
     }
 
     /// The value of a `Parameter`: a literal, the model's value of a symbol, or the caller's.

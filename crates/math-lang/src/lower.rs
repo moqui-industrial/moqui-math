@@ -756,6 +756,9 @@ impl<'a> Lowerer<'a> {
                 }
             }
         }
+        for c in &def.composition {
+            self.bound_inputs(c);
+        }
         let copied = !self.pending.is_empty();
         self.copy_pending();
         if copied {
@@ -8045,6 +8048,59 @@ impl<'a> Lowerer<'a> {
         }
     }
 
+    /// The symbols bound to the inputs of a component of the text against the sets those inputs are declared over, as
+    /// [`Self::bound_sets`] does for a component of the database: a set of the definition is that set, a set the use
+    /// leaves free (`o.A`) is the set of the first argument over it, and an argument over another set is M004
+    /// (Language.md 5). The expansion drops the declaration of a bound input, so the formulas alone would not see it.
+    fn bound_inputs(&mut self, c: &CompositionAst) {
+        let mut set_of: HashMap<String, String> = HashMap::new();
+        // an error already said in a formula copied for this occurrence is the same fault: said once
+        let occurrence = c.occurrence.as_str();
+        let composite = self.d().id.clone();
+        let said = self.diags.iter().flat_map(|d| &d.notes).any(|n| {
+            n.template.starts_with("in the occurrence ")
+                && n.values.iter().any(|(k, v)| k == "composite" && matches!(v, math_text::Value::Plain(c) if *c == composite))
+                && n.values.iter().any(|(k, v)| {
+                    k == "occurrence"
+                        && matches!(v, math_text::Value::Plain(o) if o == occurrence || o.starts_with(&format!("{occurrence}.")))
+                })
+        });
+        if said {
+            return;
+        }
+        for b in &c.bound {
+            if self.diags.iter().any(|d| d.line == b.span.line && d.file == self.file) {
+                continue;
+            }
+            let got = self.shape_of(&ExprAst::Ident { name: b.argument.clone(), span: b.span });
+            for (axis, dim) in b.axes.iter().rev().zip(got.iter().rev()) {
+                let Dim::S { label, .. } = dim else { continue };
+                let want = if c.free.contains(axis) {
+                    set_of.entry(axis.clone()).or_insert_with(|| label.clone()).clone()
+                } else if let Some(Dim::S { label: set, .. }) = self.set_dim(axis) {
+                    set
+                } else {
+                    continue;
+                };
+                if &want != label {
+                    self.span = b.span;
+                    self.error(
+                        codes::SHAPE_MISMATCH,
+                        text!(
+                            "`${o}: ${x} = ${a}`: `${x}` is declared over `${want}` and `${a}` is over `${got}`: a member of `${got}` is not a member of `${want}`; declare `${a}` over `${want}`, or bind one set to the other",
+                            o = c.occurrence.as_str(),
+                            x = b.input.as_str(),
+                            a = b.argument.as_str(),
+                            want = want.as_str(),
+                            got = label.as_str()
+                        ),
+                    );
+                    break;
+                }
+            }
+        }
+    }
+
     fn finish_op(
         &mut self,
         mark: usize,
@@ -8056,6 +8112,34 @@ impl<'a> Lowerer<'a> {
     ) -> (Val, Option<usize>) {
         let errors = self.diags.len();
         if matches!(ttype, "TtTensorAdd" | "TtTensorSub" | "TtTensorMul" | "TtTensorDiv")
+            && let [(_, l), (_, r)] = vals.as_slice()
+        {
+            self.same_sets(&l.shape, &r.shape);
+        } else if matches!(ttype, "TtMatrixProduct" | "TtRelationProduct" | "TtTensorSolve")
+            && let [(_, l), (_, r)] = vals.as_slice()
+            && !l.shape.is_empty()
+            && !r.shape.is_empty()
+        {
+            // the axes a product sums over, or that a solve pairs: the last of the left and the first of a vector or
+            // the next to last of a matrix on the right; the rows of A and of B in `A \ B`
+            let (a, b) = match ttype {
+                "TtTensorSolve" => (l.shape.first(), r.shape.first()),
+                _ => (l.shape.last(), r.shape.get(r.shape.len().saturating_sub(2))),
+            };
+            if let (Some(Dim::S { label: x, .. }), Some(Dim::S { label: y, .. })) = (a, b)
+                && x != y
+                && !self.diags.iter().any(|d| d.line == self.span.line && d.file == self.file)
+            {
+                self.error(
+                    codes::SHAPE_MISMATCH,
+                    text!(
+                        "a product or a solve pairs an axis over `${left}` with one over `${right}`: a member of `${left}` is not a member of `${right}`; declare both over the same set, or bind one set to the other",
+                        left = x.as_str(),
+                        right = y.as_str()
+                    ),
+                );
+            }
+        } else if ttype == "TtVectorDot"
             && let [(_, l), (_, r)] = vals.as_slice()
         {
             self.same_sets(&l.shape, &r.shape);
@@ -8314,6 +8398,8 @@ impl<'a> Lowerer<'a> {
                 matmul_shape(l, r)
             }
             "TtRelationClosure" | "TtRelationReflexiveClosure" => first,
+            // the axes the other way round, as [`Self::shape_of`] reads `Aᵀ`, `Aᴴ` and `A†`
+            "TtMatrixTranspose" | "TtMatrixAdjoint" | "TtMatrixPseudoInverse" => first.into_iter().rev().collect(),
             "TtTensorAdd" | "TtTensorSub" | "TtTensorMul" | "TtTensorDiv" => {
                 broadcast(&vals[0].1.shape, &vals[1].1.shape)
             }

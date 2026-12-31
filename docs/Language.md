@@ -285,10 +285,15 @@ From lowest to highest precedence:
   would depend on the order the members were loaded in. Declare both over the same set, or bind one set to the other
   (`o: I = J` in a use, 11.10); an index does not pair them either (`M019`). Axes whose length is a number or a scalar
   keep the pairing by position. The engines that hold a comparison as bits (docs/BooleanAlgebra.md) see only the
-  lengths, so the rule is the compiler's, from the text and from a component of the database alike: an argument bound
-  to an input of a component of the database (11.11) has the sets that input is declared over, those of its sets the
-  use binds (`A = I`) or, for a set the use leaves free, the set of the first argument over it; an argument over
-  another set is `M004`. `E[ids]` (a row of the table for each index) has the axes of `ids`, then those of `E` after the first.
+  lengths, so the rule is the compiler's, from the text and from a component alike: an argument bound to an input of a
+  component, of the text (11.10) or of the database (11.11), has the sets that input is declared over, those of its
+  sets the use binds (`A = I`) or the definition also declares, or, for a set the use leaves free (`o.A`), the set of
+  the first argument over it; an argument over another set is `M004` (`m: x = q`: `x` is declared over `I` and `q` is
+  over `J`). The same holds where a product meets two axes: `A x` and `A B` sum the last axis of A against the first
+  of x or the next to last of B, `xᵀ A` the axis of x against the first of A, `R · S` of two relations in 𝔹 (8.19)
+  likewise, `a · b` pairs the elements of a and b, and `A \ B` the rows of A and of B. Two such axes over different
+  sets are `M004`: `M q` with `M ∈ ℝ^{O×I}` and `q ∈ ℝ^J` would sum over the pairs of the i-th member of I and the
+  i-th of J. `Aᵀ`, `Aᴴ` and `A†` have the axes of A the other way round. `E[ids]` (a row of the table for each index) has the axes of `ids`, then those of `E` after the first.
 - **Type-directed parsing**:
   - `A B` is multiplication if `A` and `B` are values.
   - `x(t)` is function application if `x` is a declared function, otherwise multiplication.
@@ -2023,6 +2028,30 @@ definition Grid "A network of conductances" : LinearAlgebra, Analysis
   others and changes only the time. The order of the pairs does not matter.
 - A matrix with an empty row or column, or with rows that depend on each other, is singular (`E023`, with the limit
   said in 8.4); one that is only ill-conditioned is said in the messages.
+
+**A matrix or a tensor of the database kept sparse.** A `Matrix` or a `Tensor` that a service or a person writes, not
+the text, says how its elements are kept; nothing is read sparse unless it says so:
+
+- `matrixTypeEnumId="MtSparse"` on the `Matrix`, `tensorTypeEnumId="TtSparse"` on the `Tensor`: the records
+  (`MatrixComponent`, `TensorElement`) are the elements that are not 0, and an element without a record is 0, `false`
+  in 𝔹, 0 + 0i for a complex. A sparse matrix without records is the zero matrix of its `rows` and `cols`; a sparse
+  tensor without records the zero tensor of its `shape`. The elements may come in any order. Over ℝ, ℤ, ℂ and 𝔹 alike.
+- Another type, or none: every element has its record, and one without is `E015`, as for the matrices the text writes
+  (`MtDense`). `matrixTypeEnumId` says how the elements are kept, and only that: whether a matrix is symmetric or
+  positive definite is not declared, the operations that need it check it (`E023`).
+- In both: an element given twice, an index outside the size, negative or not a whole number, a `TensorElementIndex`
+  that does not cover the axes of its tensor or does not give its `linearIndex`, an `nnz` other than the number of
+  records of a sparse tensor: `E047`. An element with a record and no `realValue` (a symbolic component) is not a 0: it
+  has no value (`E015`).
+- A sparse tensor keeps its elements in `TensorElement` (`storageTypeEnumId` `TstRowElement` or none). The forms that
+  keep them in one field (`TstSparseCOO`, `TstSparseCSR`, `TstSparseCSC`, `TstSparseBSR`, `TstSparseBSC`,
+  `TstSparseNested`) are not read, nor a `fillValueReal` other than 0 or a `fillValueSymbolic`: `E047`, not a value
+  guessed.
+- The engines receive every element: a sparse record saves rows of the database, not memory in the run, which
+  `max-tensor-bytes` bounds before anything is made (8.6). A matrix that stays sparse in the run is the form above,
+  `K ∈ ℝ^E`. `run#Transformation` (11.6) writes into a sparse record only its elements that are not 0.
+- Changing a record from one form to the other, or taking away one of its records, changes the computational identity of
+  the model (11.2): the results of the runs before are not read again (`E031`).
 - K x is a sum over the pairs, `Σ_{j : (i, j) ∈ E} K_{ij} x_j`, in a constraint or an expression over i. `K⁻¹`, `K†` and the
   decompositions are of dense matrices.
 - The memory is that of the pairs and of the factors. For a matrix in bands it grows as the number of rows; a matrix whose
@@ -2755,7 +2784,8 @@ as on paper:
   under another name.
 - *Data declared in 𝔹.* A datum `let b ∈ 𝔹^A` or `let R ∈ 𝔹^{A×B}` is a boolean where the operation takes booleans
   (`¬ ∧ ∨`, `𝟙`, a quantifier, the condition of a choice) and its 0 and 1 are numbers in arithmetic, as the binary
-  unknowns of a problem are.
+  unknowns of a problem are. `{x ∈ A | b_x}` is the subset of its true members, read by `|·|`, `∩ ∪ ∖` and the
+  quantifiers as any other.
 
 With A = {1, 2, 3, 4} and v = (−1, 2, 0, 3): S ≔ {x ∈ A | v_x > 0} = {2, 4}; `∀ x ∈ S: ∃ y ∈ A: v_x > v_y` is true;
 `∃ x ∈ S: ∀ y ∈ A: v_x ≥ v_y` is true (x = 4); `∃! x, y ∈ A: v_x + v_y = 5` is false, since (2, 4) and (4, 2) are
@@ -2912,6 +2942,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E044` | `get#GraphMatrix` with `persist=true` on a graph that names a `Matrix` that is not this matrix: another symbol, values not as components, not square for an adjacency, degree or Laplacian (docs/Graphs.md) | `E044 Graph G: its adjacencyMatrixId names the Matrix G, which is not its adjacency: it has no symbol A` |
 | `E045` | An indexing system (8.3) that breaks a rule: a system that is not `CstIndexed` without `vectorSpaceEnumId`, an axis missing, repeated past the rank of its array, with fields not of its kind or of more than one kind, a group that is not an `EnumGroup` of the axis's type, a tuple set that is the array itself, records of a collection the server does not read or with no stored order; a `Tensor` rank missing, not a whole number to 64, or not that of its shape or of its `TensorAxis` | `E045 CoordinateSystem first_order_A_Axes: axis 1 is missing; the array A has rank 2` |
 | `E046` | A change of coordinates (`TtLinearMap`, `TtHomogeneousMap`, 8.3) whose matrix, given by a model or a run, has a singular linear part, or, for the homogeneous form, does not end with the row (0 … 0 1) | `E046 Frames_T_a_to_b: the last row of the homogeneous matrix is (0, 0, 0.5), not (0, 0, 1)`; `E046 Frames_T_a_to_b: the linear part of the change of coordinates is singular, it cannot be undone`; `… is singular at the working precision, its inverse cannot be trusted`; `… has a value that is not finite`; `… is not square of the size of its space` |
+| `E047` | The records of a vector, matrix or tensor of the database that break a rule (8.10, a sparse matrix): an element given twice, an index outside the size, negative or not a whole number, a `TensorElementIndex` that does not cover the axes or does not give the `linearIndex`, an `nnz` other than the records of a sparse tensor, a sparse tensor kept in a field or with a fill value other than 0 | `E047 Matrix K: the element (0, 4) is outside its 3 × 3` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed

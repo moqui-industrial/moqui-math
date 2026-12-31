@@ -1770,3 +1770,29 @@ The orchestrator's review of 60afe6b, steps 1 to 7. [BooleanAlgebra.md](BooleanA
 | Lints | `CatalogTime.js:5` (catalog agent) | open, reported |
 | moqui-math, mantle-compliance | 281/281, 123/123 | PASS |
 | moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |
+
+## Sparse records, sets of products and text components, subsets between models
+
+The orchestrator's review of f4c34a6, points 1 to 4 and the first checks of point 5. [Language.md](Language.md)
+sections 5, 8.10 (a matrix or a tensor of the database kept sparse), 8.18 and 10 (E047).
+
+| Check | Test | Result |
+|---|---|---|
+| A `Matrix` of `MtSparse` or a `Tensor` of `TtSparse` gives 0 to the elements it holds no record of, on Reference, Faer and Candle: equal to its dense form, ids in another order, booleans, rank 3, all zero, random products; the M7 grid against a sparse 3×3 record on Faer (BM37) | `sparse_records.rs` | PASS |
+| A dense or untyped record missing an element stays `E015`; reading it as 0 is caught by the test | same, by hand | PASS |
+| An element given twice, outside, negative or not whole; a `TensorElementIndex` not giving its `linearIndex`; `nnz` wrong; another storage field; a fill value other than 0: `E047` (BM38) | same | PASS |
+| A model run over a matrix of the database turned sparse: the same values, its earlier result refused (`E031`); every component deleted: 0; `run#Transformation` writes only the nonzero components of a sparse record and its `nnz` (BM39) | `MathFromDb.spec.js` | PASS |
+| `A x`, `A B`, `R · S`, `a · b`, `A \ B` over two sets of one length: `M004`; a text component bound to an argument over another set is refused as a stored one, once per occurrence; `Aᵀ`, `Aᴴ`, `A†` reverse their axes (BM40) | `set_tests.rs`, `MathNotation.spec.js` | PASS |
+| `{x ∈ J | b_x}` of a datum in 𝔹 was refused (`M030` on `|T|`): now the subset of its true members | `set_tests.rs` | PASS |
+| A subset computed by one model read by another: 2; the producer changed: `E031`; fresh: 3 (B243) | `MathRun.spec.js` | PASS |
+| `run#ConnectedMathModels` passes a computed subset to a reader over the same members (n 2, `[1,0,1,0]`); over the members in another order: `E027` (B244) | `MathConnected.spec.js` | PASS |
+| A computed subset as an axis: `M048` with the form over the carrier; B222 is a limitation of 0.1.0 (NEXT), its refusal B246 | `set_tests.rs` | PASS |
+| The sizes of a run's arrays checked by the service before any engine, the worker's included | `services.rs` | done |
+| `find` (R043) and the FEM settings of a run (R048): tests already there | `find.rs`, `physical.rs`, `MathFind.spec.js`, `MathRunSettings.spec.js` | PASS |
+| Worker tests on a mismatch of a product: the translator refuses it now and the input binding refuses a wrong shape (`E003`); the two tests take a position outside its axis, known at the run only (`E014`, the transformation named) | `libtorch.rs`, `libtorch_protocol.rs` | PASS |
+| Italian messages | 9 new rows; two over 255 characters (`LocalizedMessage.original`) shortened in the source and the row; untranslated at the baseline of 20 | PASS |
+| Crates | math-engines 547, math-lang 124, root 50, math-ir 26, worker-proto 2, math-text 1: 0 failed; `--locked` | PASS |
+| Worker, server, `moqui check` | fake worker, image rebuilt, worker tests (rerun after the two test changes), server build, check: rc 0 | PASS |
+| Lints | `CatalogTime.js:5` (catalog agent) | open, reported |
+| moqui-math, mantle-compliance | 283/284 and B244 rerun after its test text was fixed (7/7), 123/123 | PASS |
+| moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |

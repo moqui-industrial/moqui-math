@@ -1419,6 +1419,15 @@ pub(crate) fn run(
             out.tensors.extend(drawn.tensors);
             out
         };
+        // every array the run reads or computes, from its shape, before any engine (R041): the engines that do not
+        // check it themselves (argmin, diffsol, Clarabel, Pumpkin, the worker's) are refused here before they allocate;
+        // inputs that do not bind are left to the engine, which says why
+        if let Ok(mut view) = ModelView::new(&ir, Some(&model_id)) {
+            view.set_request(&request);
+            if view.bind_inputs(&inputs).is_ok() {
+                view.check_sizes(conf.max_tensor_bytes, &request.outputs).map_err(|e| diverged(&e))?;
+            }
+        }
         let mut inputs = inputs;
         if in_worker {
             // the worker's engine: Compile/Execute through the supervisor, files in the run's directory; the plan stays

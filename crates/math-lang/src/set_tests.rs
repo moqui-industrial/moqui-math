@@ -163,6 +163,16 @@ fn a_computed_subset_is_marked_and_makes_no_enumeration() {
     assert_eq!(enums(&rs), enums(&plain), "no Enumeration for a computed subset");
 }
 
+/// B243: the subset of a datum declared in 𝔹, `{x ∈ A | b_x}`, is a boolean subset that `|·|`, `∩` and `∀` read.
+#[test]
+fn the_subset_of_a_boolean_datum_is_a_subset() {
+    let rs = records(&laws("  let b ∈ 𝔹^A\n  S ≔ {x ∈ A | b_x}\n  n ≔ |S|\n  m ≔ |S ∩ {x ∈ A | x > 2}|\n  e ≔ ∀ x ∈ S: v_x > 0"));
+    let tensor = |sym: &str| rs.iter().find(|(e, a)| e == "moqui.math.Tensor" && get(a, "symbol") == Some(sym)).map(|(_, a)| a.clone());
+    let s = tensor("S").expect("S is a tensor");
+    assert_eq!(get(&s, "dataTypeEnumId"), Some("DtBool"));
+    assert_eq!(get(&s, "purposeEnumId"), Some("TpSubset"));
+}
+
 /// B3: a relation made by a comprehension over a product is a boolean matrix over the two sets, a subset of A × B
 /// (`TpSubset`), with no `Enumeration` of its pairs; an element-by-element definition with a quantifier is in 𝔹.
 #[test]

@@ -217,13 +217,29 @@ fn write_result(
         }
     }
     of_record(components)?.delete_all()?;
+    // a record kept sparse holds only the elements that are not 0 (Language.md 8.10)
+    let sparse = view.record(entity, id).is_some_and(|r| {
+        r.get("matrixTypeEnumId").map(String::as_str) == Some("MtSparse") || r.get("tensorTypeEnumId").map(String::as_str) == Some("TtSparse")
+    });
+    let mut written = 0i64;
     for i in 0..value.numel() {
+        if sparse && value.data[i] == 0.0 && value.imaginary.as_ref().is_none_or(|im| im[i] == 0.0) {
+            continue;
+        }
+        written += 1;
         let mut row = facade.make_value(components)?;
         row.set_sequenced_id_primary(facade)?;
         for (field, v) in component(kind, id, value, i) {
             row.set(field, v);
         }
         row.create(facade)?;
+    }
+    // the count of a sparse tensor follows its elements, or the next read refuses it (E047)
+    if sparse && entity == "moqui.math.Tensor" && view.record(entity, id).is_some_and(|r| r.contains_key("nnz")) {
+        let mut tensor = facade.make_value(entity)?;
+        tensor.set("tensorId", Value::string(id));
+        tensor.set("nnz", Value::I64(written));
+        tensor.update(facade)?;
     }
     Ok(())
 }

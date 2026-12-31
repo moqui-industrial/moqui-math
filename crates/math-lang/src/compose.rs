@@ -81,6 +81,8 @@ struct Composer<'a> {
     warned: std::collections::HashSet<String>,
     done: HashMap<String, Expanded>,
     diags: Vec<Diagnostic>,
+    /// For each occurrence of the definition being expanded, its inputs bound to a symbol and its free sets.
+    bound: HashMap<String, (Vec<BoundInputAst>, Vec<String>)>,
 }
 
 /// Expands the components of every definition of `ast` that uses one; writes each definition's bill into its
@@ -110,6 +112,7 @@ pub fn expand(
         warned: Default::default(),
         done: HashMap::new(),
         diags: Vec::new(),
+        bound: HashMap::new(),
     };
     // occurrences over a set, written out (Language.md 11.10, 4b)
     for item in &mut ast.items {
@@ -476,6 +479,8 @@ impl Composer<'_> {
                         occurrence: format!("{o}.{f}"),
                         component: name.clone(),
                         span,
+                        bound: Vec::new(),
+                        free: Vec::new(),
                     });
                 }
             }
@@ -547,10 +552,15 @@ impl Composer<'_> {
         }
         def.composition = order
             .iter()
-            .map(|o| CompositionAst {
-                occurrence: o.clone(),
-                component: occs[o].component.clone(),
-                span: occs[o].span,
+            .map(|o| {
+                let (bound, free) = self.bound.remove(o).unwrap_or_default();
+                CompositionAst {
+                    occurrence: o.clone(),
+                    component: occs[o].component.clone(),
+                    span: occs[o].span,
+                    bound,
+                    free,
+                }
             })
             .chain(bill_extra)
             .collect();
@@ -694,6 +704,28 @@ impl Composer<'_> {
         for x in inputs.iter().chain(constants.iter()).chain(computed.iter()) {
             map.entry(x.clone()).or_insert_with(|| Subst::Name(q(x)));
         }
+        // the inputs bound to a symbol, with the axes of their declaration renamed: the translation, which knows the
+        // symbol's sets, checks them (Language.md 5)
+        let mut bound_inputs = Vec::new();
+        for (x, e, bspan) in bindings {
+            let (ExprAst::Ident { .. }, Some(Subst::Name(argument))) = (e, map.get(x)) else { continue };
+            if !inputs.contains(x) || argument == &q(x) {
+                continue;
+            }
+            let declared = body.iter().find_map(|s| match s {
+                StmtAst::Let { decls, .. } => decls.iter().find_map(|d| match d {
+                    DeclAst::Domain { names, domain, .. } if names.contains(x) => Some(domain.clone()),
+                    _ => None,
+                }),
+                _ => None,
+            });
+            if let Some(mut domain) = declared {
+                rename_domain(&mut domain, &map);
+                bound_inputs.push(BoundInputAst { input: x.clone(), argument: argument.clone(), axes: domain.shape, span: *bspan });
+            }
+        }
+        let free: Vec<String> = sets.iter().filter(|x| matches!(&map[*x], Subst::Name(m) if m == &q(x))).map(|x| q(x)).collect();
+        self.bound.insert(o.to_string(), (bound_inputs, free));
         // a name of the component that a bound variable of its formulas also takes would change meaning
         let targets: BTreeSet<String> = map
             .values()

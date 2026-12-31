@@ -283,3 +283,24 @@ feature("without MATH_MODEL_RUN nothing runs", {
         recorded == 0
     }
 })
+
+feature("a computed subset passes to the model that reads it, over the same members in the same order (B244)", {
+    when() {
+        login("john.doe")
+        load("definition Chosen : LinearAlgebra\n  let J = {p, q, r, s}\n  let v ∈ ℝ^J\n  B ≔ {x ∈ J | v_x > 0}\n" +
+            "\nmodel chosen ≔ Chosen solved by Reference\n  where v = (1, −1, 2, 0)\n")
+        const reader = (name, members) => "definition " + name + " : LinearAlgebra\n  let J = {" + members + "}\n  let b ∈ 𝔹^J\n" +
+            "  T ≔ {x ∈ J | b_x}\n  n ≔ |T|\n  kept ≔ 𝟙(b)\n\nmodel " + name.toLowerCase() + " ≔ " + name + " solved by Reference\n"
+        load(reader("Sized", "p, q, r, s"))
+        load(reader("Swapped", "q, p, r, s"))
+        connect({ "sized.b": "chosen.B", "swapped.b": "chosen.B" })
+        const same = connected("sized", {}, ["n", "kept"])
+        const other = failure(() => connected("swapped", {}, ["n"]))
+        return { same, other }
+    },
+    then({ same, other }) {
+        same.results.n == 2
+        JSON.stringify(same.results.kept) == "[1,0,1,0]"
+        String(other).includes("E027")
+    }
+})
