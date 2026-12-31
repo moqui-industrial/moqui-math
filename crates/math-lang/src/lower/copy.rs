@@ -521,6 +521,15 @@ impl Lowerer<'_> {
                     self.bools.insert(trans.clone());
                     self.bools.insert(result.clone());
                 }
+                // a relation the component computes stays a relation of its sets (Language.md 8.18, B3)
+                if subset && domain.shape.len() > 1 {
+                    if let Some(i) = self.out.iter().rposition(|r| r.entity == "moqui.math.Tensor" && r.id == result) {
+                        self.set_attr(i, "purposeEnumId", "TpSubset".into());
+                    }
+                    self.dm().relations.insert(name.clone(), domain.shape.clone());
+                    self.bools.insert(trans.clone());
+                    self.bools.insert(result.clone());
+                }
                 // the unit of the component's output, on its link
                 let uom = records
                     .iter()

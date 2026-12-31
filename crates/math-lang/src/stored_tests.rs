@@ -592,3 +592,17 @@ fn a_subset_computed_by_a_component_of_the_database_stays_a_subset() {
     assert!(got.keys().any(|k| k.contains("moqui.math.Tensor") && k.contains("symbol=p.S ") && k.contains("purposeEnumId=TpSubset")), "p.S is a subset");
 }
 
+
+/// B3: a relation computed by a component of the database stays a relation in 𝔹 over its sets: its pairs are counted
+/// and quantified over as in the text (Language.md 8.18).
+#[test]
+fn a_relation_computed_by_a_component_of_the_database_stays_a_relation() {
+    let less = "definition Less : DeepLearningModel\n  let A be a set\n  let v ∈ ℝ^A\n  P ≔ {(x, y) ∈ A × A | v_x < v_y}\n";
+    let block = "definition Block : DeepLearningModel\n  let A be a set\n  let w ∈ ℝ^A\n  uses Less as l\n  l: v = w\n  L ≔ l.P\n  n ≔ |L|\n  apart ≔ ∀ (x, y) ∈ L: w_x < w_y\n";
+    let (expected, got) = formal_records(&[("Less", less)], block);
+    assert_eq!(got, expected, "{}", differences(&expected, &got));
+    assert!(
+        got.keys().any(|k| k.contains("moqui.math.Tensor") && k.contains("symbol=l.P ") && k.contains("purposeEnumId=TpSubset") && k.contains("dataTypeEnumId=DtBool")),
+        "l.P is a relation in 𝔹"
+    );
+}

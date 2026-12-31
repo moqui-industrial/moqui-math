@@ -91,7 +91,6 @@ fn a_quantifier_outside_a_finite_set_of_numbers_is_refused_with_its_reason() {
         ("  p ≔ ∀ x ∈ ℝ: x * x ≥ 0", "M048", "not a finite set"),
         ("  p ≔ ∀ x ∈ w: x > 0", "M048", "not a finite set"),
         ("  p ≔ ∀ xy ∈ A: xy > 0", "M048", "one letter"),
-        ("  p ≔ ∃! x, y ∈ A: x < y", "M048", "several variables"),
         ("  p ≔ ∃ x ∈ F: w > 0", "M048", "does not depend"),
         ("  p ≔ ∀ x ∈ F: x > 0", "M048", "numbers fixed in the text"),
         ("  p ≔ ∃ x ∈ A: x ∈ N", "M048", "never matched by their names"),
@@ -164,6 +163,22 @@ fn a_computed_subset_is_marked_and_makes_no_enumeration() {
     assert_eq!(enums(&rs), enums(&plain), "no Enumeration for a computed subset");
 }
 
+/// B3: a relation made by a comprehension over a product is a boolean matrix over the two sets, a subset of A × B
+/// (`TpSubset`), with no `Enumeration` of its pairs; an element-by-element definition with a quantifier is in 𝔹.
+#[test]
+fn a_relation_over_a_product_is_a_boolean_subset_of_the_two_sets() {
+    let plain = records(&laws("  b ≔ v > 0"));
+    let rs = records(&laws("  P ≔ {(x, y) ∈ A × B | v_x < y}\n  n ≔ |P|\n  H_y ≔ ∃ x ∈ A: v_x > v_y"));
+    let tensor = |sym: &str| rs.iter().find(|(e, a)| e == "moqui.math.Tensor" && get(a, "symbol") == Some(sym)).map(|(_, a)| a.clone()).unwrap_or_else(|| panic!("no {sym}"));
+    let p = tensor("P");
+    assert_eq!(get(&p, "purposeEnumId"), Some("TpSubset"));
+    assert_eq!(get(&p, "dataTypeEnumId"), Some("DtBool"));
+    assert_eq!(get(&p, "shape"), Some("[4,3]"), "|A| × |B|");
+    assert_eq!(get(&tensor("H"), "dataTypeEnumId"), Some("DtBool"), "a quantifier is a boolean");
+    let enums = |rs: &[(String, Vec<(String, String)>)]| rs.iter().filter(|(e, _)| e == "moqui.basic.Enumeration" || e == "moqui.basic.EnumerationType").count();
+    assert_eq!(enums(&rs), enums(&plain), "no Enumeration for a relation");
+}
+
 /// B2.0.2 and B210: a whole number without an exact binary64 value is refused where it is written (M001, Language.md
 /// 2.3), so no two members are ever read as one; 2⁵³ − 1 and 2⁵³ are exact. A member written twice is refused.
 #[test]
@@ -190,7 +205,12 @@ fn a_set_expression_outside_one_carrier_is_refused_with_its_reason() {
         // B241: two sets the run gives, whatever their sizes, are two carriers
         ("  let M be a set\n  S ≔ N ∩ M", "M048", "two carriers"),
         ("  n ≔ |F|", "M048", "comes with the model"),
-        ("  S ≔ {x ∈ A | v_x > 0}\n  p ≔ ∀ x ∈ S: ∃ y ∈ A: v_x > v_y", "M048", "products of sets"),
+        // B3: over a computed subset with a second bound variable the body is computed everywhere, so it is total
+        ("  S ≔ {x ∈ A | v_x > 0}\n  p ≔ ∀ x ∈ S: ∃ y ∈ A: 1 / v_x > v_y", "M048", "defined at every member"),
+        ("  P ≔ {(x, y) ∈ A × A | v_x > 0}", "M048", "depends on each of its variables"),
+        ("  p ≔ ∀ (x, y) ∈ v: x < y", "M048", "not a relation in 𝔹"),
+        ("  P ≔ {(x, y) ∈ A × A | v_x < v_y}\n  p ≔ ∃ (x, y) ∈ P: log(v_x) > 0", "M048", "over the pairs of `P`"),
+        ("  P ≔ {(x, y) ∈ A × A | v_x < v_y}\n  p ≔ ∃ (x, y, z) ∈ P: x < y", "M048", "pairs of 2 members"),
         ("  p ≔ Π_{x ∈ {y ∈ A | v_y > 0}} v_x", "M048", "B5"),
         ("  p ≔ v ⊆ A", "M048", "relation between sets"),
         // B222: a computed subset is not an axis of data

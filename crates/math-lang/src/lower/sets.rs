@@ -242,9 +242,21 @@ impl Lowerer<'_> {
                 let (var, condition) = (var.to_string(), condition.clone());
                 match self.chi(domain, k)? {
                     Chi::None => Ok(Chi::None),
-                    Chi::All => {
-                        let p = self.over_carrier(&condition, &var, k, None)?;
-                        Ok(Chi::Expr(self.spread(p, k)?))
+                    Chi::All => match self.over_carrier(&condition, &var, k, None) {
+                        Ok(p) => Ok(Chi::Expr(self.spread(p, k)?)),
+                        // a quantifier or an array of two indices in the condition: its array over K (B3)
+                        Err(t) => self.condition_array(&var, k, &condition).map(Chi::Expr).ok_or(t),
+                    },
+                    Chi::Expr(d) if matches!(domain, ExprAst::Ident { .. }) && self.over_carrier(&condition, &var, k, None).is_err() => {
+                        // over a named subset: the membership written in, the condition defined everywhere (B3)
+                        let ExprAst::Ident { name, .. } = domain else { unreachable!("matched above") };
+                        let both = binary(BinOp::And, ident(&format!("{name}_{var}"), span), condition.clone(), span);
+                        let fallback = self.over_carrier(&condition, &var, k, None).err().unwrap_or_default();
+                        let _ = d;
+                        match self.is_total(&condition) {
+                            true => self.condition_array(&var, k, &both).map(Chi::Expr).ok_or(fallback),
+                            false => Err(fallback),
+                        }
                     }
                     Chi::Expr(d) => {
                         // Q only on the members of the domain, written back over K
@@ -336,7 +348,7 @@ impl Lowerer<'_> {
         };
         let deeper = || {
             text!(
-                "`${var}`: a quantifier, a sum or an array of several indices inside the body over ${set} comes with the products of sets (Language.md 8.18, B3)",
+                "`${var}`: a quantifier, a sum or an array of several indices inside the body over a subset of ${set} is computed over the whole of ${set} with the membership written in, so the body is defined at every member: no division, `log`, `√`, inverse, power that is not a whole number of 0 or more, or function of the text (Language.md 8.18, B3); written with `${var}` alone it is computed at the members only",
                 var = var,
                 set = k
             )
@@ -471,5 +483,244 @@ impl Lowerer<'_> {
             "=" => binary(BinOp::And, subset(&a, &b), subset(&b, &a), span),
             _ => not(binary(BinOp::And, subset(&a, &b), subset(&b, &a), span), span),
         })
+    }
+
+    /// Whether `e` is defined at every member of the sets it ranges over (Language.md 8.18, B3): no division, `log`, `√`,
+    /// inverse, power that is not a whole number of 0 or more, or function of the text.
+    pub(super) fn is_total(&self, e: &ExprAst) -> bool {
+        if self.application(e).is_some() {
+            return false;
+        }
+        match e {
+            ExprAst::Binary { op: BinOp::Div | BinOp::Solve, .. } | ExprAst::Sqrt { .. } => false,
+            ExprAst::Binary { op: BinOp::Pow, left, right, .. } => {
+                let exponent = match right.as_ref() {
+                    ExprAst::SetLit { items, .. } if items.len() == 1 => &items[0],
+                    other => other,
+                };
+                const_num(exponent).is_some_and(|p| p >= 0.0 && p.fract() == 0.0) && self.is_total(left)
+            }
+            ExprAst::Postfix { op: PostfixOp::Inverse | PostfixOp::PseudoInv, .. } => false,
+            ExprAst::Call { callee, .. }
+                if matches!(
+                    callee.as_str(),
+                    "log" | "ln" | "log2" | "log10" | "log1p" | "sqrt" | "rsqrt" | "reciprocal" | "acos" | "asin" | "acosh" | "atanh" | "tan" | "fmod" | "remainder" | "solve" | "inv"
+                ) =>
+            {
+                false
+            }
+            _ => {
+                let mut copy = e.clone();
+                crate::derivative::children(&mut copy).into_iter().all(|c| self.is_total(c))
+            }
+        }
+    }
+
+    /// The array over `k` of a condition of the member `var` that has a quantifier or an array of two indices, defined
+    /// by the translation as `χ_x ≔ P` (Language.md 8.18, B3); `None` when the condition does not depend on `var`.
+    pub(super) fn condition_array(&mut self, var: &str, k: &str, condition: &ExprAst) -> Option<ExprAst> {
+        let span = self.span;
+        let mut p = condition.clone();
+        self.bind_member(&mut p, var, k);
+        let applied = self.apply_quantifiers(&p);
+        if self.axes_of(&applied) != [var.to_string()] {
+            return None;
+        }
+        let name = format!("χ⟨{}⟩", self.out.len());
+        let purpose = self.purpose_now.clone();
+        self.define_value(&DefineLhs::Single(name.clone()), &p, None, &purpose);
+        Some(ident(&name, span))
+    }
+
+    /// `{(x, y) ∈ A × B | P}`: the variables, the sets and the condition (Language.md 8.18, B3).
+    pub(super) fn product_comprehension(&self, e: &ExprAst) -> Option<(Vec<String>, Vec<String>, ExprAst)> {
+        let ExprAst::Call { callee, data_args, role_args, .. } = e else { return None };
+        if !(callee == crate::forms::COMPREHENSION || callee == crate::forms::PART) || data_args.len() != 3 || !role_args.is_empty() {
+            return None;
+        }
+        let ExprAst::Tuple { items, .. } = &data_args[0].value else { return None };
+        let vars: Vec<String> = items
+            .iter()
+            .map(|i| match i {
+                ExprAst::Ident { name, .. } => Some(name.clone()),
+                _ => None,
+            })
+            .collect::<Option<_>>()?;
+        let mut factors = Vec::new();
+        cross_factors(&data_args[1].value, &mut factors);
+        let sets: Vec<String> = factors
+            .iter()
+            .map(|f| match f {
+                ExprAst::Ident { name, .. } if matches!(self.d().syms.get(name).map(|s| &s.kind), Some(Kind::Set { .. })) => Some(name.clone()),
+                _ => None,
+            })
+            .collect::<Option<_>>()?;
+        (sets.len() == vars.len()).then(|| (vars, sets, data_args[2].value.clone()))
+    }
+
+    /// `R ≔ {(x, y) ∈ A × B | P}`: the matrix `R_{x,y} ≔ P` in 𝔹, marked as a subset of A × B (Language.md 8.18, B3).
+    pub(super) fn define_relation(&mut self, name: &str, vars: &[String], sets: &[String], condition: &ExprAst, label: Option<&str>, purpose: &str) {
+        let span = self.span;
+        for v in vars {
+            if v.chars().count() != 1 || self.d().syms.contains_key(v) {
+                self.error(
+                    codes::QUANTIFIER,
+                    text!("`${var}`: a variable of the pair is one letter that is not a name of the definition", var = v),
+                );
+                return;
+            }
+        }
+        let mut p = condition.clone();
+        for (v, k) in vars.iter().zip(sets) {
+            self.bind_member(&mut p, v, k);
+        }
+        let applied = self.apply_quantifiers(&p);
+        let axes = self.axes_of(&applied);
+        let reversed: Vec<String> = vars.iter().rev().cloned().collect();
+        if axes == vars {
+            self.define_value(&DefineLhs::Single(name.to_string()), &p, label, purpose);
+        } else if vars.len() == 2 && axes == reversed {
+            let hidden = format!("{name}⟨ᵀ⟩");
+            self.define_value(&DefineLhs::Single(hidden.clone()), &p, None, purpose);
+            let t = ExprAst::Postfix { op: PostfixOp::Transpose, expr: Box::new(ident(&hidden, span)), span };
+            self.define_value(&DefineLhs::Single(name.to_string()), &t, label, purpose);
+        } else {
+            self.error(
+                codes::QUANTIFIER,
+                text!(
+                    "the condition of the relation `${name}` depends on each of its variables ${vars}: one that it does not read gives the same rows for all its members, write it with the other variables only",
+                    name = name,
+                    vars = vars.join(", ")
+                ),
+            );
+            return;
+        }
+        self.mark_relation(name, sets);
+    }
+
+    /// `name` is a relation over `sets`: its boolean `Tensor` is a subset of their product (Language.md 8.18, B3).
+    pub(super) fn mark_relation(&mut self, name: &str, sets: &[String]) {
+        let id = self.obj_id(name);
+        for i in 0..self.out.len() {
+            let r = &self.out[i];
+            if r.entity == "moqui.math.Tensor" && r.id == id {
+                self.set_attr(i, "purposeEnumId", "TpSubset".into());
+                self.set_attr(i, "dataTypeEnumId", "DtBool".into());
+            }
+        }
+        if let Some(mut sym) = self.d().syms.get(name).cloned() {
+            sym.elem = Elem::Bool;
+            self.add_sym(name, sym);
+        }
+        self.dm().relations.insert(name.to_string(), sets.to_vec());
+    }
+
+    /// `∃ x ∈ S: P` over a computed subset S when P has a quantifier or an array of two indices: over the carrier K,
+    /// with the membership written in, if P is total (Language.md 8.18, B3).
+    pub(super) fn quantify_masked(&mut self, op: BigOpKind, var: &str, set: &ExprAst, body: &ExprAst) -> Option<ExprAst> {
+        let span = self.span;
+        if !self.is_total(body) {
+            return None;
+        }
+        let k = self.carrier(set)?;
+        let member = match set {
+            ExprAst::Ident { name, .. } if self.d().subsets.contains_key(name) => name.clone(),
+            _ => {
+                let name = format!("S⟨{}⟩", self.out.len());
+                let purpose = self.purpose_now.clone();
+                let before = self.diags.len();
+                self.define(&DefineLhs::Single(name.clone()), set, None, &purpose);
+                if self.diags.len() > before || !self.d().subsets.contains_key(&name) {
+                    return None;
+                }
+                name
+            }
+        };
+        let m = ident(&format!("{member}_{var}"), span);
+        let over = |op: BigOpKind, body: ExprAst| ExprAst::BigOp {
+            op,
+            var: var.to_string(),
+            tuple: Vec::new(),
+            summed: Vec::new(),
+            set: Box::new(ident(&k, span)),
+            body: Box::new(body),
+            span,
+        };
+        Some(match op {
+            BigOpKind::Forall => over(op, binary(BinOp::Or, not(m, span), body.clone(), span)),
+            BigOpKind::Sum => over(op, binary(BinOp::Mul, indicator(m, span), body.clone(), span)),
+            BigOpKind::Prod => return None,
+            _ => over(op, binary(BinOp::And, m, body.clone(), span)),
+        })
+    }
+
+    /// `∀ (x, y) ∈ R: P` over a relation in 𝔹: `∀ x ∈ A: ∀ y ∈ B: ¬R_{x,y} ∨ P`, `∃` with `∧`, `∃!` the count of the
+    /// pairs (Language.md 8.18, B3); P total.
+    pub(super) fn quantify_pairs(&mut self, op: BigOpKind, vars: &[String], relation: &str, body: Option<&ExprAst>) -> Result<ExprAst, Text> {
+        let span = self.span;
+        let sets = match self.d().relations.get(relation) {
+            Some(s) => s.clone(),
+            None => match self.d().syms.get(relation) {
+                Some(s) if matches!(s.elem, Elem::Bool) && s.shape.iter().all(|d| matches!(d, Dim::S { .. })) => {
+                    s.shape.iter().map(|d| match d { Dim::S { label, .. } => label.clone(), _ => unreachable!("sets only") }).collect()
+                }
+                _ => {
+                    return Err(text!(
+                        "`${set}` is not a relation in 𝔹 over sets of the definition: a pair ranges over `A × B` or over such a relation (Language.md 8.18, B3)",
+                        set = relation
+                    ));
+                }
+            },
+        };
+        if sets.len() != vars.len() {
+            return Err(text!(
+                "the relation `${set}` has pairs of ${want} members, not ${given}",
+                set = relation,
+                want = sets.len(),
+                given = vars.len()
+            ));
+        }
+        if body.is_some_and(|b| !self.is_total(b)) {
+            return Err(text!(
+                "over the pairs of `${set}` the body is computed at every pair of its sets with the membership written in, so it is defined everywhere: no division, `log`, `√`, inverse, power that is not a whole number of 0 or more, or function of the text (Language.md 8.18, B3)",
+                set = relation
+            ));
+        }
+        let m = ident(&format!("{relation}_{{{}}}", vars.join(",")), span);
+        let nest = |op: BigOpKind, inner: ExprAst| {
+            vars.iter().zip(&sets).rev().fold(inner, |acc, (v, k)| ExprAst::BigOp {
+                op,
+                var: v.clone(),
+                tuple: Vec::new(),
+                summed: Vec::new(),
+                set: Box::new(ident(k, span)),
+                body: Box::new(acc),
+                span,
+            })
+        };
+        let and = |m: ExprAst| match body {
+            Some(b) => binary(BinOp::And, m, b.clone(), span),
+            None => m,
+        };
+        Ok(match op {
+            BigOpKind::Forall => nest(op, match body {
+                Some(b) => binary(BinOp::Or, not(m, span), b.clone(), span),
+                None => m,
+            }),
+            BigOpKind::ExistsOne => binary(BinOp::Eq, nest(BigOpKind::Sum, indicator(and(m), span)), number(1.0, span), span),
+            BigOpKind::Sum => nest(op, indicator(and(m), span)),
+            _ => nest(op, and(m)),
+        })
+    }
+}
+
+/// The factors of `A × B × C`, in order; a single set is one factor.
+fn cross_factors(e: &ExprAst, out: &mut Vec<ExprAst>) {
+    match e {
+        ExprAst::Binary { op: BinOp::Cross, left, right, .. } => {
+            cross_factors(left, out);
+            cross_factors(right, out);
+        }
+        _ => out.push(e.clone()),
     }
 }

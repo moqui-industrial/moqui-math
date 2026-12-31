@@ -2714,6 +2714,38 @@ R ≔ P ∩ Q is (0, 0, 0, 1, 0, 1), |R| = 2. Tests: `math-lang` `set_tests` (re
 `math-engines` `set_algebra` (values on Reference, Faer and Candle, the exhaustive oracle over the 32 subsets of a
 five-member set), the register B201–B245.
 
+**B3: products of sets and quantifiers inside quantifiers.** What B2 refused as "the products of sets" is read
+as on paper:
+
+- *A quantifier inside another, or an array of two indices, over a computed subset.* `∀ x ∈ S: ∃ y ∈ A: v_x > v_y`
+  with S ≔ {x ∈ A | v_x > 0}, and `∃ x ∈ X: Q_{x,y}`, are the same quantifiers over the carrier K of the subset with
+  the membership written in: `∃ x ∈ S: P` is `∃ x ∈ K: x ∈ S ∧ P`, `∀ x ∈ S: P` is `∀ x ∈ K: x ∉ S ∨ P`,
+  `∃! x ∈ S: P` counts the x ∈ K with x ∈ S ∧ P. P is then computed at every member of K, so this reading is taken only
+  when P is total, defined at every member: arithmetic without a division, comparisons, `∧ ∨ ¬`, `mod`, the arrays
+  of the definition and their elements, inner quantifiers. A body with a division, `log`, `√`, a power that is not a
+  whole number of 0 or more, an inverse or a function of the text, over a computed subset and with a second bound
+  variable, is `M048`: written with x alone it is computed at the members only, as in B2.
+- *A comprehension whose condition has a quantifier or an array of two indices.* `{y ∈ V | ∃ x ∈ X: Q_{x,y}}`, the
+  members of V reached from X through Q (with `Q ≔ R*`, 8.19), is computed as the array of its condition over V,
+  `χ_y ≔ ∃ x ∈ X: Q_{x,y}`, by the translation; the condition depends on y.
+- *`∃!` of several variables.* `∃! x, y ∈ A: P` is one pair: `Σ_{x∈A} Σ_{y∈A} 𝟙(P) = 1`.
+- *Products.* `∀ (x, y) ∈ A × B: P` is `∀ x ∈ A: ∀ y ∈ B: P`, and `∃`, `∃!` likewise. `{(x, y) ∈ A × B | P}` (or
+  `: P`) is a relation R ⊆ A × B computed by the run: its matrix in 𝔹^{A×B}, `R_{x,y} ≔ P`, a boolean `Tensor` with
+  `purposeEnumId="TpSubset"`, read back as a subset of A × B. It is a relation of 8.19 (`R · S`, `R⁺`, `R*`, `R_{x,y}`),
+  `|R|` is the number of its pairs, and `∀ (x, y) ∈ R: P` is `∀ x ∈ A: ∀ y ∈ B: ¬R_{x,y} ∨ P`, with P total. P
+  depends on both variables. The colon form keeps its meaning for a part of a boundary, `{(x, y) ∈ ∂Ω : x = 0}`
+  (8.15): it is a relation only when the domain is a product of sets. `L ≔ P` of a relation is the same relation
+  under another name.
+- *Data declared in 𝔹.* A datum `let b ∈ 𝔹^A` or `let R ∈ 𝔹^{A×B}` is a boolean where the operation takes booleans
+  (`¬ ∧ ∨`, `𝟙`, a quantifier, the condition of a choice) and its 0 and 1 are numbers in arithmetic, as the binary
+  unknowns of a problem are.
+
+With A = {1, 2, 3, 4} and v = (−1, 2, 0, 3): S ≔ {x ∈ A | v_x > 0} = {2, 4}; `∀ x ∈ S: ∃ y ∈ A: v_x > v_y` is true;
+`∃ x ∈ S: ∀ y ∈ A: v_x ≥ v_y` is true (x = 4); `∃! x, y ∈ A: v_x + v_y = 5` is false, since (2, 4) and (4, 2) are
+two pairs, and `∃! x, y ∈ A: v_x + v_y = 5 ∧ x < y` is true. With V = {1, 2, 3, 4}, edges
+1 → 2, 2 → 3, 4 → 4 and X ≔ {x ∈ V | x = 1}: `{y ∈ V | ∃ x ∈ X: R*_{x,y}}`, written with Q ≔ R*, is {1, 2, 3}.
+`{(x, y) ∈ A × A | v_x < v_y}` has the 6 pairs (1, 2), (1, 3), (1, 4), (2, 4), (3, 2), (3, 4).
+
 **Order of the work.** B1 the empty set, ∈ ∉ on bound members, and the quantifiers ∀ ∃ ∃! over sets with fixed
 members and over carriers of a model (the arrays above); B2 comprehension, ∪ ∩ ∖ ⊆ ⊂ = and |·| on subsets of one
 carrier; B3 products, nested quantifiers and tables by positions (`M_{M_{a,b},c}`); B4 ⇒ ⇔, witnesses and

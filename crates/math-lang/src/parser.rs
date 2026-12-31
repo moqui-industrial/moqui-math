@@ -2177,6 +2177,63 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// `{(x, y) ∈ A × B | P}` (or `: P`): a relation by comprehension (Language.md 8.18, B3), as a comprehension whose
+    /// variable is the tuple. The colon form over another domain is a part of a boundary (8.15), read as before.
+    fn product_comprehension(&mut self) -> Option<ExprAst> {
+        if !matches!(self.peek_n(1).map(|t| &t.kind), Some(TokenKind::LParen)) {
+            return None;
+        }
+        // look ahead: `{ ( x , y , … ) ∈`
+        let mut k = 2;
+        loop {
+            match self.peek_n(k).map(|t| t.kind.clone()) {
+                Some(TokenKind::Ident(_)) => k += 1,
+                _ => return None,
+            }
+            match self.peek_n(k).map(|t| t.kind.clone()) {
+                Some(TokenKind::Comma) => k += 1,
+                Some(TokenKind::RParen) => break,
+                _ => return None,
+            }
+        }
+        if !matches!(self.peek_n(k + 1).map(|t| &t.kind), Some(TokenKind::Elem | TokenKind::In)) {
+            return None;
+        }
+        let save = self.pos;
+        let sp = self.advance().span; // {
+        self.advance(); // (
+        let mut items = Vec::new();
+        while let TokenKind::Ident(x) = self.peek().kind.clone() {
+            let at = self.advance().span;
+            items.push(ExprAst::Ident { name: x, span: at });
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        self.advance(); // )
+        self.advance(); // ∈
+        self.bars += 1;
+        let domain = self.parse_expr(0);
+        self.bars -= 1;
+        let mut factors = Vec::new();
+        cross_factors(&domain, &mut factors);
+        let product = factors.len() == items.len() && items.len() > 1;
+        let form = if self.at(&TokenKind::Pipe) {
+            crate::forms::COMPREHENSION
+        } else if self.at(&TokenKind::Colon) && product {
+            crate::forms::PART
+        } else {
+            // not a relation: read again as before
+            self.pos = save;
+            return None;
+        };
+        self.advance();
+        let condition = self.parse_expr(0);
+        self.expect(&TokenKind::RBrace, "expected `}` after the condition of the set");
+        let tuple = ExprAst::Tuple { items, span: sp };
+        Some(call_of(form, vec![tuple, domain, condition], sp))
+    }
+
     /// `∀ x ∈ A: P` and its kin (Language.md 8.18): the bound variables, each with its set (`x, y ∈ A` share one),
     /// then `:` and the body to the end of the expression; the innermost variable is the last.
     fn parse_quantifier(&mut self, sp: Span) -> ExprAst {
@@ -2188,7 +2245,32 @@ impl<'a> Parser<'a> {
             BigOpKind::Exists
         };
         let mut bound: Vec<(String, ExprAst)> = Vec::new();
+        // `∀ (x, y) ∈ A × B` is `∀ x ∈ A, y ∈ B`; `∀ (x, y) ∈ R` over a relation keeps the pair (Language.md 8.18, B3)
+        let mut pair: Option<(Vec<String>, ExprAst)> = None;
         loop {
+            if self.at(&TokenKind::LParen) {
+                self.advance();
+                let mut names = vec![self.expect_ident("expected the variables of the pair, as in `∀ (x, y) ∈ A × B: P`").unwrap_or_default()];
+                while self.eat(&TokenKind::Comma) {
+                    names.push(self.expect_ident("expected a variable of the pair").unwrap_or_default());
+                }
+                self.expect(&TokenKind::RParen, "expected `)` after the variables of the pair");
+                if !self.eat(&TokenKind::Elem) {
+                    self.expect(&TokenKind::In, "expected `∈` after the pair, as in `∀ (x, y) ∈ A × B: P`");
+                }
+                let set = self.parse_expr(9);
+                let mut factors = Vec::new();
+                cross_factors(&set, &mut factors);
+                if factors.len() == names.len() {
+                    bound.extend(names.into_iter().zip(factors));
+                } else {
+                    pair = Some((names, set));
+                }
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+                continue;
+            }
             let mut names = vec![self.expect_ident("expected the variable of the quantifier, as in `∀ x ∈ A: P`").unwrap_or_default()];
             while self.eat(&TokenKind::Comma) {
                 names.push(self.expect_ident("expected a variable of the quantifier").unwrap_or_default());
@@ -2204,12 +2286,49 @@ impl<'a> Parser<'a> {
         }
         self.expect(&TokenKind::Colon, "expected `:` before the body of the quantifier, as in `∀ x ∈ A: P`");
         let mut body = self.parse_expr(0);
-        // `∃! x, y ∈ A` is one pair, not one x with one y: the variables are kept together as a tuple, which the
-        // lowering refuses until the products of sets (B3); `∃! x ∈ A: ∃! y ∈ A: P`, written nested, is nested
+        if let Some((tuple, set)) = pair {
+            // the pair over a relation, the variables bound before it outside it
+            body = ExprAst::BigOp {
+                op,
+                var: tuple[0].clone(),
+                tuple,
+                summed: Vec::new(),
+                set: Box::new(set),
+                body: Box::new(body),
+                span: sp,
+            };
+            if op == BigOpKind::ExistsOne && !bound.is_empty() {
+                self.diags.push(Diagnostic::new(
+                    codes::QUANTIFIER,
+                    self.file,
+                    sp,
+                    text!("`∃!` of a pair over a relation is written alone, as in `∃! (x, y) ∈ R: P`"),
+                ));
+            }
+        }
+        // `∃! x, y ∈ A` is one pair, not one x with one y: the count of the pairs where P holds is 1 (Language.md 8.18,
+        // B3); `∃! x ∈ A: ∃! y ∈ A: P`, written nested, is nested
         if op == BigOpKind::ExistsOne && bound.len() > 1 {
-            let tuple: Vec<String> = bound.iter().map(|(v, _)| v.clone()).collect();
-            let (var, set) = bound.swap_remove(0);
-            return ExprAst::BigOp { op, var, tuple, summed: Vec::new(), set: Box::new(set), body: Box::new(body), span: sp };
+            let mut count = ExprAst::Call {
+                callee: "𝟙".into(),
+                subscript: None,
+                data_args: vec![CallArg { name: None, value: body, span: sp }],
+                role_args: Vec::new(),
+                span: sp,
+            };
+            for (var, set) in bound.into_iter().rev() {
+                count = ExprAst::BigOp {
+                    op: BigOpKind::Sum,
+                    var,
+                    tuple: Vec::new(),
+                    summed: Vec::new(),
+                    set: Box::new(set),
+                    body: Box::new(count),
+                    span: sp,
+                };
+            }
+            let one = ExprAst::Number { value: 1.0, unit: None, span: sp };
+            return ExprAst::Binary { op: BinOp::Eq, left: Box::new(count), right: Box::new(one), span: sp };
         }
         for (var, set) in bound.into_iter().rev() {
             body = ExprAst::BigOp { op, var, tuple: Vec::new(), summed: Vec::new(), set: Box::new(set), body: Box::new(body), span: sp };
@@ -2218,6 +2337,9 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_set_lit(&mut self) -> ExprAst {
+        if let Some(e) = self.product_comprehension() {
+            return e;
+        }
         let sp = self.advance().span; // {
         let mut items = Vec::new();
         // `{x ∈ A | P(x)}` and `{x ∈ A : P(x)}`: a set by comprehension (Language.md 8.18, B2); the domain is read
@@ -3505,5 +3627,16 @@ mod tests {
             }
         }
         assert!(count >= 17, "expected >= 17 corpus files, found {count}");
+    }
+}
+
+/// The factors of `A × B × C`, in order; a single set is one factor.
+fn cross_factors(e: &ExprAst, out: &mut Vec<ExprAst>) {
+    match e {
+        ExprAst::Binary { op: BinOp::Cross, left, right, .. } => {
+            cross_factors(left, out);
+            cross_factors(right, out);
+        }
+        _ => out.push(e.clone()),
     }
 }

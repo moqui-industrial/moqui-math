@@ -1686,3 +1686,26 @@ compute them with the kernel, Candle on its tensors ([BooleanAlgebra.md](Boolean
 
 In a debug build (2 MB test threads) `derivatives.rs`' thirteen nested derivatives overflow the stack, also with the
 evaluator as it was before this change; the release build, which the verification uses, passes.
+
+## B3: products of sets, relations by comprehension, quantifiers inside quantifiers
+
+[Language.md](Language.md) 8.18, B3. What B2 refused as "the products of sets" is read as on paper: a quantifier or
+an array of two indices inside a quantifier over a computed subset is computed over its carrier with the membership
+written in, when the body is defined at every member; a comprehension whose condition has a quantifier is the array of
+its condition; `∃! x, y ∈ A` is one pair; `∀ (x, y) ∈ A × B` is nested; `{(x, y) ∈ A × B | P}` is a relation, a
+boolean `Tensor` marked `TpSubset`, with `|R|` its number of pairs and `∀ (x, y) ∈ R` over its pairs. A datum declared
+in 𝔹 is a boolean where the operation takes booleans (it was refused by `¬`, `∧`, `∨` before) and stays 0/1 in
+arithmetic. No entity, no field, no seed value.
+
+| Check | Test | Result |
+|---|---|---|
+| The examples of 8.18 B3 by hand, two runs of one plan, on Reference, Faer and Candle: S, ∀ ∃, ∃ ∀, ∃! of a pair, the 6 pairs of P, \|P\|, ∀ and ∃! over P, ∀ over A × A, the members reached from X through R* | `products.rs` | PASS |
+| A relation is TpSubset, DtBool, \|A\| × \|B\|, no Enumeration; `H_y ≔ ∃ …` is DtBool | `set_tests.rs` | PASS |
+| Refused with their reason: a partial body over a computed subset with a second variable, a condition that does not read a variable of the pair, a pair over a non-relation, a wrong arity, a partial body over pairs | `set_tests.rs` | PASS |
+| A relation computed by a stored component: records equal the text, still a relation | `stored_tests.rs` | PASS |
+| Italian messages | the 9 new ones in mr-l10n, the 2 stale ones removed; untranslated back to the baseline of 20 | PASS |
+| Crates | math-engines 536, math-lang 121, root 49, math-ir 26, worker-proto 2, math-text 1: 0 failed; `--locked` | PASS |
+| Worker, server, `moqui check` | fake worker, image rebuilt, worker tests, server build, check: rc 0 | PASS |
+| Lints | `CatalogTime.js:5` (catalog agent) | open, reported |
+| moqui-math, mantle-compliance | 276/276, 123/123 | PASS |
+| moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |

@@ -82,6 +82,7 @@ pub fn lower_file(
         text_root: None,
         frames: Default::default(),
         bools: HashSet::new(),
+        purpose_now: String::new(),
         complexes: HashSet::new(),
         shape_read: Default::default(),
         components: stored.iter().map(|s| (s.def.clone(), s.clone())).collect(),
@@ -414,6 +415,9 @@ struct DefInfo {
     frames: HashMap<String, Frame>,
     /// The subsets computed by a formula, `R ≔ P ∩ Q`, and the carrier of each (Language.md 8.18, B2).
     subsets: HashMap<String, String>,
+    /// The relations computed by a comprehension over a product, `R ≔ {(x, y) ∈ A × B | P}`, and their sets
+    /// (Language.md 8.18, B3).
+    relations: HashMap<String, Vec<String>>,
 }
 
 /// A change of coordinates `T_{a→b}`: its systems, its form and the symbols an application uses (Language.md 8.3).
@@ -570,6 +574,8 @@ struct Lowerer<'a> {
     frames: std::cell::RefCell<Vec<(String, bool)>>,
     /// The transformations (and the symbols they define) whose value is a boolean (Language.md 8.4).
     bools: HashSet<String>,
+    /// The purpose of the statement being defined, for the arrays a set expression defines on its way (8.18, B3).
+    purpose_now: String,
     /// The transformations and the tensors whose value is complex (Language.md 8.4).
     complexes: HashSet<String>,
     /// The `ParameterDef`s a shape of the operation being lowered was computed from, found given by a scalar without
@@ -2452,6 +2458,25 @@ impl<'a> Lowerer<'a> {
     // ----------------------------------------------------------------- ≔
 
     fn define(&mut self, lhs: &DefineLhs, expr: &ExprAst, label: Option<&str>, purpose: &str) {
+        self.purpose_now = purpose.to_string();
+        // `R ≔ {(x, y) ∈ A × B | P}`: a relation computed by the run, its matrix in 𝔹 (Language.md 8.18, B3)
+        if let DefineLhs::Single(name) = lhs
+            && let Some((vars, sets, condition)) = self.product_comprehension(expr)
+        {
+            let name = self.subst(name);
+            self.define_relation(&name, &vars, &sets, &condition, label, purpose);
+            return;
+        }
+        // `L ≔ P` of a relation: the same relation under another name
+        if let DefineLhs::Single(name) = lhs
+            && let ExprAst::Ident { name: of, .. } = expr
+            && let Some(sets) = self.d().relations.get(of).cloned()
+        {
+            let name = self.subst(name);
+            self.define_value(lhs, expr, label, purpose);
+            self.mark_relation(&name, &sets);
+            return;
+        }
         // `R ≔ P ∩ Q`, `S ≔ {x ∈ A | v_x > 0}`: a subset computed by the run, its characteristic function over the
         // carrier, marked as a subset (Language.md 8.18, B2)
         if let DefineLhs::Single(name) = lhs
@@ -3481,6 +3506,20 @@ impl<'a> Lowerer<'a> {
         }
         // `|S|`, `S ⊆ T`, `S ⊂ T`, `S = T`, `S ≠ T` between sets (Language.md 8.18, B2)
         let relation = match &*e {
+            // `|R|` of a relation in 𝔹: the number of its pairs (Language.md 8.18, B3)
+            ExprAst::Abs { expr, span } if matches!(expr.as_ref(), ExprAst::Ident { name, .. } if self.d().relations.contains_key(name)) => {
+                let ExprAst::Ident { name, .. } = expr.as_ref() else { unreachable!("matched above") };
+                let (name, at) = (name.clone(), *span);
+                let taken = |c: &str| self.d().syms.contains_key(c) || bound.iter().any(|b| b == c);
+                let vars: Vec<String> = ["ξ", "ζ", "η", "ϑ", "ϰ", "ϖ"].into_iter().filter(|c| !taken(c)).map(String::from).collect();
+                let arity = self.d().relations[&name].len();
+                self.span = at;
+                Some(match vars.len() >= arity {
+                    true => self
+                        .quantify_pairs(BigOpKind::Sum, &vars[..arity], &name, None),
+                    false => Err(text!("`|${set}|`: no free letter is left for its pairs", set = name)),
+                })
+            }
             ExprAst::Abs { expr, .. } if self.is_set_expr(expr) => Some(self.cardinality(&expr.clone())),
             ExprAst::Call { callee, data_args, role_args, .. }
                 if (callee == crate::forms::SUBSET_EQ || callee == crate::forms::PROPER_SUBSET) && data_args.len() == 2 && role_args.is_empty() =>
@@ -3511,6 +3550,24 @@ impl<'a> Lowerer<'a> {
             }
             return;
         }
+        // `∀ (x, y) ∈ R: P` over a relation in 𝔹: nested over its sets with the membership written in (Language.md 8.18, B3)
+        if let ExprAst::BigOp { op, tuple, set, body, span, .. } = &*e
+            && !tuple.is_empty()
+            && let ExprAst::Ident { name, .. } = set.as_ref()
+            && !matches!(self.d().syms.get(name).map(|s| &s.kind), Some(Kind::Tuples { .. }))
+        {
+            let (op, vars, name, body, span) = (*op, tuple.clone(), name.clone(), (**body).clone(), *span);
+            self.span = span;
+            *e = match self.quantify_pairs(op, &vars, &name, Some(&body)) {
+                Ok(x) => x,
+                Err(t) => {
+                    self.error(codes::QUANTIFIER, t);
+                    ExprAst::Number { value: 0.0, unit: None, span }
+                }
+            };
+            self.rewrite_quantifiers(e, bound);
+            return;
+        }
         // a quantifier or a sum over a set expression: over its members when the text fixes them, else on the positions
         // of its members computed by the run
         if let ExprAst::BigOp { op, var, tuple, set, body, span, .. } = &mut *e
@@ -3526,10 +3583,19 @@ impl<'a> Lowerer<'a> {
                 let (op, var, set, body, span) = (*op, var.clone(), (**set).clone(), (**body).clone(), *span);
                 *e = match self.quantify_computed(op, &var, &set, &body) {
                     Ok(x) => x,
-                    Err(t) => {
-                        self.error(codes::QUANTIFIER, t);
-                        ExprAst::Number { value: 0.0, unit: None, span }
-                    }
+                    // a body with a quantifier or an array of two indices: over the carrier with the membership
+                    // written in, when it is defined everywhere (B3)
+                    Err(t) => match self.quantify_masked(op, &var, &set, &body) {
+                        Some(mut x) => {
+                            self.rewrite_quantifiers(&mut x, bound);
+                            *e = x;
+                            return;
+                        }
+                        None => {
+                            self.error(codes::QUANTIFIER, t);
+                            ExprAst::Number { value: 0.0, unit: None, span }
+                        }
+                    },
                 };
                 for c in crate::derivative::children(e) {
                     self.rewrite_quantifiers(c, bound);
@@ -3579,7 +3645,7 @@ impl<'a> Lowerer<'a> {
         if op == BigOpKind::ExistsOne && !tuple.is_empty() {
             self.error(
                 codes::QUANTIFIER,
-                text!("`∃!` of several variables is one tuple of them, which comes with the products of sets (Language.md 8.18, B3); nested, `∃! x ∈ A: ∃! y ∈ A: P` is computed"),
+                text!("`∃!` over the tuples of a tuple set is their count: written `Σ_{(i, j) ∈ E} 𝟙(P) = 1` (Language.md 8.10, 8.18)"),
             );
             *e = ExprAst::Number { value: 0.0, unit: None, span };
             return;
@@ -8048,6 +8114,8 @@ impl<'a> Lowerer<'a> {
                     || matches!(op, BinOp::And | BinOp::Or)
             }
             ExprAst::Unary { op: UnOp::Not, .. } => true,
+            // a quantifier is a boolean (Language.md 8.18)
+            ExprAst::BigOp { op, .. } if op.is_quantifier() => true,
             ExprAst::Postfix { op: PostfixOp::Closure | PostfixOp::ReflexiveClosure, .. } => true,
             ExprAst::Postfix { op: PostfixOp::Transpose, expr, .. } => {
                 matches!(self.shape_of(expr).len(), 1 | 2) && self.is_bool_expr(expr)
@@ -8135,10 +8203,22 @@ impl<'a> Lowerer<'a> {
         }
     }
 
+    /// Whether a value is a datum declared in 𝔹 (`let b ∈ 𝔹^A`): its elements 0 and 1 are numbers in arithmetic, as
+    /// the binary unknowns of a problem, and booleans where the operation takes booleans (Language.md 8.4, 8.18).
+    fn is_declared_bool(&self, v: &Val) -> bool {
+        match &v.opd {
+            Opd::Vector(t) | Opd::Matrix(t) | Opd::Tensor(t) => {
+                self.d().syms.values().any(|s| s.trans.is_none() && &s.id == t && matches!(s.elem, Elem::Bool))
+            }
+            _ => false,
+        }
+    }
+
     /// The types of an operation's operands (`M030` when one is of the wrong type), and whether its value is a boolean
     /// (Language.md 8.4, booleans).
     fn boolean_types(&mut self, ttype: &str, vals: &[(&str, Val)]) -> bool {
         let types: Vec<(&str, bool)> = vals.iter().map(|(r, v)| (*r, self.is_bool(v))).collect();
+        let lax: Vec<(&str, bool)> = vals.iter().map(|(r, v)| (*r, self.is_bool(v) || self.is_declared_bool(v))).collect();
         let numbers = |s: &mut Self| {
             if types.iter().any(|(_, b)| *b) {
                 s.error(
@@ -8181,19 +8261,20 @@ impl<'a> Lowerer<'a> {
                 true
             }
             "TtTensorLogicalAnd" | "TtTensorLogicalOr" | "TtTensorLogicalNot" | "TtTensorLogicalXor" => {
-                booleans(self, &types);
+                booleans(self, &lax);
                 true
             }
             "TtTensorBitwiseAnd" | "TtTensorBitwiseOr" | "TtTensorBitwiseXor" | "TtTensorBitwiseNot" => {
                 alike(self, &types)
             }
             "TtTensorWhere" => {
-                let (cond, sides): (Vec<_>, Vec<_>) = types.iter().partition(|(r, _)| *r == "TotCondition");
+                let (_, sides): (Vec<_>, Vec<_>) = types.iter().partition(|(r, _)| *r == "TotCondition");
+                let (cond, _): (Vec<_>, Vec<_>) = lax.iter().partition(|(r, _)| *r == "TotCondition");
                 booleans(self, &cond);
                 alike(self, &sides)
             }
             "TtTensorIndicator" => {
-                booleans(self, &types);
+                booleans(self, &lax);
                 false
             }
             // the same elements on other axes keep their type
