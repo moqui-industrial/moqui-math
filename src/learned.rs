@@ -265,7 +265,7 @@ fn read(
         return Ok(None);
     };
     if let Some((entity, _)) = kind.content
-        && let Some(file) = one(entity, kind.id, id, &["contentLocation", "arrayChecksum"])?
+        && let Some(file) = one(entity, kind.id, id, &["contentLocation", "arrayChecksum", "contentTypeEnumId", "manifestLocation"])?
     {
         let location = text_of(&file, "contentLocation").unwrap_or_default();
         let path = crate::path_guard::resolve_under_root(&conf.run_root, location)?;
@@ -279,6 +279,22 @@ fn read(
             })?;
         if text_of(&file, "arrayChecksum") != Some(&format!("sha256:{}", sha256_hex(&bytes))) {
             return Ok(None);
+        }
+        if text_of(&file, "contentTypeEnumId") == Some("TCntBoolBitmap") {
+            // a boolean result (BM5): its manifest beside it, the buffer read by the checks of the contract; what does
+            // not pass them is not the run's value
+            let Some(side) = text_of(&file, "manifestLocation") else { return Ok(None) };
+            let side_path = crate::path_guard::resolve_under_root(&conf.run_root, side)?;
+            let Ok(Ok(side_bytes)) = crate::contents::read_at_most(&side_path, conf.max_tensor_bytes) else { return Ok(None) };
+            let Ok(manifest) = serde_json::from_slice::<serde_json::Value>(&side_bytes) else { return Ok(None) };
+            let Ok(array) = math_engines::boolean::BoolArray::decode(&manifest, &bytes, None, conf.max_tensor_bytes as u64) else {
+                return Ok(None);
+            };
+            if array.shape() != shape.as_slice() {
+                return Ok(None);
+            }
+            let data = array.to_bools().into_iter().map(|b| if b { 1.0 } else { 0.0 }).collect();
+            return Ok(Some(TensorData { shape, data, imaginary: None }));
         }
         return math_engines::tensor::read_npy(&bytes)
             .map(Some)

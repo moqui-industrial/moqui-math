@@ -155,11 +155,32 @@ read back to the host. `tests/relations.rs` checks the product, R², the image a
 and `(R*)ᵀ · R` on random relations of 1 to 130 members and three densities against their definitions (paths by
 breadth-first search), and the examples of 8.19, on Reference, Faer and Candle.
 
+**Counts.** `𝟙(m)` of a packed operand stays packed until an operation asks for numbers, and a sum of all the
+elements of a packed array is the population count of its words: `|S|`, `∃!` (a count equal to 1) and `Σ 𝟙(…)`. A
+sum along one axis of a matrix stays on numbers. `tests/packed_logic.rs` checks sets of exactly k members, for k =
+0, 1, 2, 63, 64, 65, 127, 128, 129 and 10 000, in carriers with and without a partial last word, against counts made
+element by element, and fails when the count is computed otherwise (checked by adding 0.5 to it). An early exit of
+`∃!` at the second member was considered and left out: the count of a word is one instruction, and stopping would
+save at most the remaining words of one array.
+
+**The comparison's temporary buffer.** `packed_comparison` decides each element into a `Vec<bool>` before writing the
+words. Writing each bit straight into its word was measured on 4 000 000 elements (`(a < b) ∧ (b > 0)` and its
+count, Reference, best of 5): 0.518 s both ways, the time being in reading the inputs. The buffer was kept.
+
+**Sets on both sides.** The engines see lengths only: the compiler refuses two arrays over two different sets of one
+length element by element, the comparisons and ∧ ∨ ⊕ included, from the text and from a component of the database
+(Language.md 5, `M004`).
+
+**Dense and sparse (BM23).** `tests/dense_sparse.rs` compares the kernel's rows of words with lists of pairs computed
+apart (a product by the union of rows, paths by breadth-first search), for relations up to 300 × 300 at densities
+0, 0.1 %, 1 %, 10 %, 50 %, 90 % and 100 %: the pairs, `|R|`, `R · S`, `R²`, `Sᵀ`, `R⁺`, `R*`, ∪, ∩, ∖ and what is
+reached from a subset; and graphs given by their edges (directed or not, parallel edges, loops, weights) against
+`R*`, `R · R` and `|R*|` of their adjacency matrix on Reference, Faer and Candle. No sparse representation is added:
+the measures of docs/BooleanBenchmarks.md do not ask for one. In the database the sparse form of a relation is a
+graph's edges; `MatrixComponent` and `TensorElement` of a model need every element (docs/RelationsForConsumers.md).
+
 ## 7. Not yet done
 
-- **Counts.** The comparisons, ∃ and ∀ are packed; the count of ∃! and `|S|` are `Σ 𝟙(…)`, whose 𝟙 still takes the
-  numbers 1 and 0 before the sum. A sum of an indicator of a packed operand could be the population count of its
-  words.
 - **Persistence** is done (BM5): `.bits` files read by `where in` and written for large boolean results, with the
   seed values `TCntBoolBitmap` and `TaeBoolPacked` (docs/BooleanBufferContract.md, section 7).
 - **Benchmarks** through the server (docs/BooleanBenchmarks.md, measure 7).

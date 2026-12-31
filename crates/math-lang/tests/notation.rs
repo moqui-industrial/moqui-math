@@ -118,6 +118,20 @@ fn arrays_over_two_sets_are_not_paired_by_position() {
 }
 
 #[test]
+fn comparisons_and_logic_over_two_sets_are_not_paired_by_position() {
+    // the rule of Language.md 5 for every operation element by element, also those whose result the engines hold as
+    // bits: two sets of three members are not one set, nor are the same members in another order
+    let sets = "  let I = {a, b, c}\n  let J = {x, y, z}\n  let K = {b, a, c}\n  let A, C ∈ ℝ^I\n  let B ∈ ℝ^J\n  let P ∈ ℝ^K\n  let n ∈ ℝ^3\n";
+    for refused in ["p ≔ A < B", "p ≔ A = B", "p ≔ (A > 0) ∧ (B > 0)", "p ≔ (A > 0) ∨ (P > 0)", "p ≔ xor(A > 0, B > 0)", "p ≔ A^B", "p ≔ atan2(A, B)", "p ≔ where(A > 0, A, B)"] {
+        assert_eq!(codes(&format!("{sets}  {refused}")), ["M004 9:3"], "{refused}");
+    }
+    // one set, a number, or a length given by a number: as before
+    for kept in ["p ≔ (A > 0) ∧ (C > 0)", "p ≔ A ≤ C", "p ≔ A > 0", "p ≔ (A > 0) ∧ (n > 0)", "p ≔ max(A, B)"] {
+        assert!(codes(&format!("{sets}  {kept}")).is_empty(), "{kept}");
+    }
+}
+
+#[test]
 fn a_set_mismatch_through_a_component_is_found() {
     // Block adds its input to Dense's output over O = I; Net binds a vector over J to that input
     let dense = "definition Dense : DeepLearningModel\n  let I, O be sets\n  let x ∈ ℝ^I, W ∈ ℝ^{O×I}, c ∈ ℝ^O\n  y ≔ tanh(W x + c)\n";

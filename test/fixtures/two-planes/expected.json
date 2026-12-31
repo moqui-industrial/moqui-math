@@ -1,0 +1,47 @@
+{
+  "sets": {
+    "P": [
+      "plc",
+      "contactor",
+      "supply",
+      "plc-2"
+    ],
+    "K": [
+      "safety",
+      "ethernet",
+      "power"
+    ],
+    "R": [
+      "r1",
+      "r2",
+      "r3",
+      "r4"
+    ]
+  },
+  "C": [
+    "plc → r1",
+    "plc → r2",
+    "plc → r3",
+    "contactor → r1",
+    "contactor → r2",
+    "contactor → r4",
+    "supply → r4",
+    "plc-2 → r1",
+    "plc-2 → r2",
+    "plc-2 → r3"
+  ],
+  "E": [
+    "plc → r4",
+    "contactor → r1",
+    "supply → r1",
+    "plc-2 → r4"
+  ],
+  "both": [
+    "contactor → r1"
+  ],
+  "open": [
+    "contactor → r3",
+    "supply → r2",
+    "supply → r3"
+  ]
+}

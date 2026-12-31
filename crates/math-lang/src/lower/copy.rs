@@ -66,6 +66,7 @@ impl Lowerer<'_> {
         // each statement makes its own symbols; the records are copied once the definition has every symbol the
         // occurrence is bound to, at its end (`copy_pending`)
         if !self.copies.contains_key(occurrence) {
+            self.bound_sets(&stored, occurrence, names);
             let outputs_of = computed_of(&def, component, occurrence, &stored.records);
             self.copies.insert(occurrence.to_string(), outputs_of);
             self.pending.push((component.to_string(), occurrence.to_string(), names.to_vec(), Vec::new()));
@@ -76,6 +77,57 @@ impl Lowerer<'_> {
         }
         let outputs_of = self.copies.get(occurrence).cloned().unwrap_or_default();
         self.output_symbols(names, outputs, &outputs_of, &stored.records);
+    }
+
+    /// The arguments bound to the inputs of a component of the database against the sets those inputs are declared
+    /// over: a set the use binds is that set, a set it leaves free is the set of the first argument over it, and an
+    /// argument over another set is M004 (Language.md 5). The component's formulas are copied, not lowered again, so
+    /// the check of its element by element operations is made here.
+    fn bound_sets(&mut self, stored: &StoredDefinition, occurrence: &str, names: &[(String, ExprAst)]) {
+        let interface = crate::compose::interface(stored);
+        let sets: HashSet<&str> = interface
+            .iter()
+            .filter_map(|s| match s {
+                StmtAst::LetBe { names, kind, .. } if kind.starts_with("set") => Some(names.iter().map(String::as_str)),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        let bound = |n: &str| names.iter().find(|(m, _)| m == n).map(|(_, e)| e);
+        // each set of the component as the use binds it, or as its first argument has it (a set the use leaves free
+        // is the occurrence's own, `k.A`)
+        let mut set_of: HashMap<String, String> = sets
+            .iter()
+            .filter_map(|s| match bound(s) {
+                Some(ExprAst::Ident { name, .. }) if *name != format!("{occurrence}.{s}") => Some((s.to_string(), name.clone())),
+                _ => None,
+            })
+            .collect();
+        for stmt in &interface {
+            let StmtAst::Let { decls, .. } = stmt else { continue };
+            for d in decls {
+                let DeclAst::Domain { names: inputs, domain, .. } = d else { continue };
+                for input in inputs {
+                    let Some(arg) = bound(input) else { continue };
+                    let got = self.shape_of(arg);
+                    for (axis, dim) in domain.shape.iter().rev().zip(got.iter().rev()) {
+                        let (true, Dim::S { label, .. }) = (sets.contains(axis.as_str()), dim) else { continue };
+                        let want = set_of.entry(axis.clone()).or_insert_with(|| label.clone()).clone();
+                        if &want != label {
+                            self.error(
+                                codes::SHAPE_MISMATCH,
+                                text!(
+                                    "an array over `${left}` and one over `${right}` element by element: a member of `${left}` is not a member of `${right}`; declare both over the same set, or bind one set to the other",
+                                    left = want,
+                                    right = label
+                                ),
+                            );
+                            return;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// The records of the occurrences of the definition being lowered, copied at its end.

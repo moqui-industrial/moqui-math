@@ -2402,6 +2402,35 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 }
                 Ok(self.bits.get(of).map(|b| Fast::Value(Tens::scalar(boolean(b.any())))))
             }
+            // 𝟙 of a packed operand: the same 1 and 0, kept as bits until an operation asks for numbers; a sum of all
+            // the elements of a packed array is the population count of its words (|S|, ∃!; docs/BooleanAlgebra.md)
+            "TtTensorIndicator" => {
+                let Some(Operand::Transformation(of)) = Self::role(&ops, |r| r == "TotSingle").map(|o| o.operand.clone()) else {
+                    return Ok(None);
+                };
+                if self.overrides.contains_key(&of) {
+                    return Ok(None);
+                }
+                Ok(self.bits.get(&of).map(|b| Fast::Bits(b.clone())))
+            }
+            "TtTensorSum" => {
+                let Some(Operand::Transformation(of)) = Self::role(&ops, |r| r == "TotSingle").map(|o| o.operand.clone()) else {
+                    return Ok(None);
+                };
+                if self.overrides.contains_key(&of) || self.param(&ops, "ReductionKeepdim")?.unwrap_or(0.0) != 0.0 {
+                    return Ok(None);
+                }
+                let Some(b) = self.bits.get(&of) else {
+                    return Ok(None);
+                };
+                // all the elements: no axis named, or the only axis of a vector
+                match self.param(&ops, "ReductionDim")? {
+                    None => {}
+                    Some(d) if d == 0.0 && b.shape().len() == 1 => {}
+                    Some(_) => return Ok(None),
+                }
+                Ok(Some(Fast::Value(Tens::scalar(T::constant(b.count() as f64)))))
+            }
             // a comparison of two arrays of one shape, or of an array and a number: its bits directly, without the
             // numbers 1 and 0 (docs/BooleanAlgebra.md, section 6)
             "TtTensorEq" | "TtTensorNe" | "TtTensorLt" | "TtTensorLe" | "TtTensorGt" | "TtTensorGe" => {

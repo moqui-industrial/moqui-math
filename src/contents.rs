@@ -373,6 +373,9 @@ pub fn load(
     // a .safetensors file is read once for all its tensors of the run
     let mut containers: HashMap<String, (std::rc::Rc<Vec<u8>>, String)> = HashMap::new();
     let mut loaded = Loaded::default();
+    // the members of a set the run's inputs give, by the set's type: they are the ones the run uses
+    let view = math_engines::model::ModelView::new(ir, Some(model_id)).ok();
+    let given_members = |type_id: &str| view.as_ref().and_then(|v| given.sets.get(&v.set_name(type_id)).cloned());
     for p in pending(ir, model_id, given) {
         let Pending {
             kind: k,
@@ -459,7 +462,7 @@ pub fn load(
             }
             // a boolean buffer of docs/BooleanBufferContract.md, with its manifest beside it (BM5)
             if a.get("contentTypeEnumId").map(String::as_str) == Some("TCntBoolBitmap") {
-                let value = bits(ir, k, object, attrs, symbol, location, &bytes, a.get("manifestLocation"), &manifests, &read, max_bytes)?;
+                let value = bits(ir, k, object, attrs, symbol, location, &bytes, a.get("manifestLocation"), &manifests, &read, max_bytes, &given_members)?;
                 loaded.tensors.push((symbol.clone(), value));
                 continue;
             }
@@ -544,6 +547,7 @@ fn bits(
     manifests: &BTreeMap<String, HashMap<String, String>>,
     read: &dyn Fn(&str) -> Result<Vec<u8>, MathError>,
     max_bytes: usize,
+    given_members: &dyn Fn(&str) -> Option<Vec<String>>,
 ) -> Result<TensorData, MathError> {
     use math_engines::boolean::{BoolArray, Universe};
     let untrusted = |message: math_text::Text| MathError::coded("E020", message, object);
@@ -605,7 +609,17 @@ fn bits(
         },
     };
     for (axis, domain) in domains.iter().flatten().enumerate() {
-        let Some(members) = math_engines::indexing::members(ir, domain)? else { continue };
+        // the members the run's inputs give, else those of the model
+        let given = match domain {
+            math_engines::indexing::Domain::Set { type_id: Some(t), .. } => given_members(t),
+            _ => None,
+        };
+        let Some(members) = (match given {
+            Some(m) => Some(m),
+            None => math_engines::indexing::members(ir, domain)?,
+        }) else {
+            continue;
+        };
         let want = Universe::of(&members).map_err(|reason| untrusted(reason))?;
         let given = array.axes().get(axis);
         if given.map(Universe::size) != Some(want.size()) || given.and_then(Universe::member_digest) != want.member_digest() {

@@ -396,6 +396,44 @@ feature("the inline limit changes the representation of a boolean result and pre
     }
 })
 
+// BM22: a boolean result kept as a buffer is read again as the input of another model while its model is the one
+// that ran; a change of the formula or of the order of the members makes it unusable (E031), never read in another way
+feature("a boolean result kept as a buffer is an input while its model is unchanged, and is refused after a change", {
+    when() {
+        login("john.doe")
+        const S = "moqui.math.MathServices."
+        const producer = (formula, members) => "definition Positive : LinearAlgebra\n  let J = {" + members + "}\n  let v ∈ ℝ^J\n  b ≔ " + formula +
+            "\n\nmodel positive ≔ Positive solved by Reference\n"
+        const consumer = (members) => "definition Counter : LinearAlgebra\n  let J = {" + members + "}\n  let b ∈ 𝔹^J\n  n ≔ sum(𝟙(b))\n" +
+            "\nmodel counter ≔ Counter solved by Reference\n"
+        const load = (text) => call(S + "load#Math", { text, persist: true, replace: true })
+        const produce = () => withConf("moqui-math@inline-result-bytes", "8", () =>
+            call(S + "run#MathModel", { mathModelId: "positive", inputs: { v: [1, -1, 2, 0] }, outputs: ["b"] }))
+        const count = (runId) => call(S + "run#MathModel", { mathModelId: "counter", outputs: ["n"],
+            inputs: { b: { mathModelRunId: runId, symbol: "b" } } }).results
+        load(producer("v > 0", "p, q, r, s"))
+        load(consumer("p, q, r, s"))
+        const run = produce()
+        const read = count(run.mathModelRunId)
+        // the consumer over the same members in another order: a member would be read for another
+        load(consumer("q, p, r, s"))
+        const reordered = failure(() => count(run.mathModelRunId))
+        load(consumer("p, q, r, s"))
+        // the producer's formula changed after the run
+        load(producer("v ≥ 0", "p, q, r, s"))
+        const changed = failure(() => count(run.mathModelRunId))
+        const again = produce()
+        return { run, read, reordered, changed, fresh: count(again.mathModelRunId) }
+    },
+    then({ run, read, reordered, changed, fresh }) {
+        run.results.b.location.endsWith(".bits")
+        read.n == 2
+        String(reordered).includes("E031") && String(reordered).includes("same order")
+        String(changed).includes("E031") && String(changed).includes("was changed after the run")
+        fresh.n == 3
+    }
+})
+
 // "<" before a name or a digit reads as the start of a tag to the check of service parameters: the source is no HTML
 feature("a text that compares with < is a source, not HTML, for every service that takes one", {
     when() {

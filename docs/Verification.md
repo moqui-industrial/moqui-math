@@ -1746,3 +1746,27 @@ values.
 | Lints | `CatalogTime.js:5` (catalog agent) | open, reported |
 | moqui-math, mantle-compliance | 276/276, 123/123 | PASS |
 | moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |
+
+## Counts, sets on both sides, reuse of boolean results, Rust and JavaScript, dense and sparse, the two planes
+
+The orchestrator's review of 60afe6b, steps 1 to 7. [BooleanAlgebra.md](BooleanAlgebra.md) section 6,
+[Language.md](Language.md) sections 5, 8.6 and 8.19, [RelationsForConsumers.md](RelationsForConsumers.md).
+
+| Check | Test | Result |
+|---|---|---|
+| `|S|`, `∃!` and `Σ 𝟙` are the population count of a packed mask: sets of exactly k members, k = 0, 1, 2, 63, 64, 65, 127, 128, 129, 10 000, carriers with and without a partial last word, three engines (BM33) | `packed_logic.rs` | PASS |
+| The packed count is the one used: adding 0.5 to it fails the tests on Reference | same, by hand | PASS |
+| `∃!` stopping at the second member: considered, left out (one instruction a word) | BooleanAlgebra.md | decided |
+| The comparison's `Vec<bool>`: writing bits straight into words measured on 4 000 000 elements, 0.518 s both ways; kept | timing test, removed | decided |
+| Comparisons, ∧ ∨ xor, `^`, `atan2`, `where` over two sets of one length (`{a,b,c}`, `{x,y,z}`, `{b,a,c}`) are `M004`, as `+ − ⊙ /` were; from a component of the database as from the text, with its set bound or free (BM34) | `notation.rs`, `stored_tests.rs` | PASS |
+| A boolean result kept as `.bits` is the input of another model; its consumer over the members in another order, or its producer changed: `E031` (BM22). Before, such a result went to the `.npy` reader | `MathRun.spec.js` | PASS |
+| A writer in JavaScript, in the test only: the bytes and manifests of the 8 fixtures; its buffers read by the compiler and Reference; a run's 3×70 result read in JavaScript with the same bytes and SHA-256 (BM17) | `MathBooleanContract.spec.js` | PASS |
+| The kernel against lists of pairs, n 1 to 300 at 0 … 100 %; graphs by their edges against `R*`, `R · R`, `|R*|` on three engines (BM23); no sparse form added | `dense_sparse.rs` | PASS |
+| A `.bits` buffer over sets the run's inputs give is checked against them: another order `E020 BB006` (BM35). Before, not compared | `MathBooleanContract.spec.js` | PASS |
+| The two planes of 8.19, by hand and on random relations, three engines; run from JavaScript by `mathModelId` with arrays and with the shared buffers of `test/fixtures/two-planes/` (BM36) | `two_planes.rs`, `MathBooleanContract.spec.js` | PASS |
+| Italian messages | no new message; untranslated at the baseline of 20 | PASS |
+| Crates | math-engines 542, math-lang 123, root 50, math-ir 26, worker-proto 2, math-text 1: 0 failed; `--locked` | PASS |
+| Worker, server, `moqui check` | fake worker, image rebuilt, worker tests, server build, check: rc 0 | PASS |
+| Lints | `CatalogTime.js:5` (catalog agent) | open, reported |
+| moqui-math, mantle-compliance | 281/281, 123/123 | PASS |
+| moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |

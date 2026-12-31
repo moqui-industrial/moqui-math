@@ -1850,7 +1850,7 @@ mod tests {
 /// The interface of a component of the database (Language.md 11.11), read from its `MathModelData`: `let … be sets`
 /// for its sets, a declaration for each input and constant, and one `StmtAst::Stored` with its computed symbols.
 /// The names of the component map to themselves; the expansion renames them as it renames a text's.
-fn interface(st: &StoredDefinition) -> Vec<StmtAst> {
+pub(crate) fn interface(st: &StoredDefinition) -> Vec<StmtAst> {
     type Fields = std::collections::BTreeMap<String, String>;
     let span = Span::default();
     let get = |a: &Fields, f: &str| a.get(f).filter(|v| !v.is_empty()).cloned();

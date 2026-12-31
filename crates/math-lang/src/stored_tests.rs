@@ -606,3 +606,31 @@ fn a_relation_computed_by_a_component_of_the_database_stays_a_relation() {
         "l.P is a relation in 𝔹"
     );
 }
+
+#[test]
+fn a_comparison_inside_a_component_of_the_database_keeps_its_sets() {
+    // Above pairs its two inputs over one set; a use that binds them to arrays over two sets of three members is M004
+    // from the records, as from the text (Language.md 5)
+    let above = "definition Above : DeepLearningModel\n  let A be a set\n  let u, v ∈ ℝ^A\n  m ≔ (u > v) ∧ (v > 0)\n";
+    let block = |binding: &str| {
+        format!("definition Block : DeepLearningModel\n  let I = {{a, b, c}}\n  let J = {{x, y, z}}\n  let p ∈ ℝ^I\n  let q ∈ ℝ^J\n  let r ∈ ℝ^I\n  uses Above as k\n  k: {binding}\n  out ≔ k.m\nmodel b ≔ Block solved by Direct\n")
+    };
+    let vocab = vocab();
+    let stored_above = || vec![stored(above, "Above.math", "Above", &Options::default(), &vocab)];
+    let refused = translate(&block("u = p, v = q, A = I"), "Block.math", &vocab, &Options { stored: stored_above(), ..Default::default() })
+        .err()
+        .expect("refused");
+    assert!(refused.iter().any(|d| d.code == "M004" && d.message.contains("`J`")), "{refused:?}");
+    // A left free: the set of the first argument, then q over J is another set
+    let free = translate(&block("u = p, v = q"), "Block.math", &vocab, &Options { stored: stored_above(), ..Default::default() })
+        .err()
+        .expect("refused");
+    assert!(free.iter().any(|d| d.code == "M004" && d.message.contains("`J`")), "{free:?}");
+    // both over J with A bound to I: the input u is declared over A
+    let wrong = translate(&block("u = q, v = q, A = I"), "Block.math", &vocab, &Options { stored: stored_above(), ..Default::default() })
+        .err()
+        .expect("refused");
+    assert!(wrong.iter().any(|d| d.code == "M004"), "{wrong:?}");
+    translate(&block("u = p, v = r, A = I"), "Block.math", &vocab, &Options { stored: stored_above(), ..Default::default() })
+        .unwrap_or_else(|d| panic!("{d:?}"));
+}

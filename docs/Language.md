@@ -278,12 +278,17 @@ From lowest to highest precedence:
   own, after `s.t.` or in a weak form a relation between values (`TtEquality`, 8.8): it gives no value and runs no
   solver by itself. An equation whose left side is a name that nothing declares (`y = x + 1`) is `M003` with both
   readings: `y ≔ x + 1` to define y, or a `let` for y to keep the equation.
-- **Arrays over sets, element by element**: `a + b`, `a − b`, `a ⊙ b` and `a / b` of two arrays pair their elements by
+- **Arrays over sets, element by element**: `a + b`, `a − b`, `a ⊙ b`, `a / b`, the comparisons (`a < b`, `a = b`, …),
+  `∧`, `∨`, `xor`, `a^b`, `atan2(a, b)` and `where(c, a, b)` of two arrays pair their elements by
   position, the axes matched from the last. Two matched axes over two different sets (`a ∈ ℝ^J`, `b ∈ ℝ^I`) are
   `M004`, even when the sets have as many members: a member of J is not a member of I, and the pairing by position
   would depend on the order the members were loaded in. Declare both over the same set, or bind one set to the other
   (`o: I = J` in a use, 11.10); an index does not pair them either (`M019`). Axes whose length is a number or a scalar
-  keep the pairing by position. `E[ids]` (a row of the table for each index) has the axes of `ids`, then those of `E` after the first.
+  keep the pairing by position. The engines that hold a comparison as bits (docs/BooleanAlgebra.md) see only the
+  lengths, so the rule is the compiler's, from the text and from a component of the database alike: an argument bound
+  to an input of a component of the database (11.11) has the sets that input is declared over, those of its sets the
+  use binds (`A = I`) or, for a set the use leaves free, the set of the first argument over it; an argument over
+  another set is `M004`. `E[ids]` (a row of the table for each index) has the axes of `ids`, then those of `E` after the first.
 - **Type-directed parsing**:
   - `A B` is multiplication if `A` and `B` are values.
   - `x(t)` is function application if `x` is a declared function, otherwise multiplication.
@@ -1783,9 +1788,10 @@ solving methods of `MoquiConf.xml` (8.6).
   manifest of that contract the file `<file>.json` beside it. Both files are in the directory's manifest and checked
   by it, as any data file; the file's `arrayChecksum` is the sha256 of the `.bits` file. The buffer is then read by
   the checks of the contract, in their order: version, layout, shape, size within `max-tensor-bytes` before any
-  allocation, length, payload checksum, padding, axes. On an axis over a set whose members the model knows, the
-  buffer's member digest (of the contract) must be the one of those members in their order: another revision of the set, or an axis
-  without a digest, is refused (two masks are never combined because they have the same length). A failure is `E020`
+  allocation, length, payload checksum, padding, axes. On an axis over a set whose members the run has, given in its
+  inputs or else known to the model, the buffer's member digest (of the contract) must be the one of those members in
+  their order: another revision of the set, the same members in another order, or an axis without a digest, is
+  refused (two masks are never combined because they have the same length). A failure is `E020`
   with the contract's code (`BB001` … `BB008`); a `.bits` file for an object that is not `DtBool`, `E021`. The
   shape is then checked as an input's (`E003`), and the elements are 0 and 1.
   A model run by the worker keeps the values read in its resident plan: the next run of the same model, with the same
@@ -2804,9 +2810,9 @@ the pseudoinverse is `A†`. Over V = ∅ the closures are the empty relation; w
 `TtUnaryNonLin`): no entity, no field. The result is a boolean `Tensor` (`DtBool`) over the axes of the product or
 of the operand. Read back from the records without the source, the type of the transformation says the semiring.
 
-**Reachability.** The set reached from X ⊆ V is written with the comprehension, `{y ∈ V | ∃ x ∈ X: R*_{x,y}}`;
-the engine may compute it by frontiers. The quantifier with a second bound variable inside a comprehension is B3:
-until then the image of X is `χ_Xᵀ R*`, with X a subset computed with `≔` (8.18, B2).
+**Reachability.** The set reached from X ⊆ V is written with the comprehension over a named closure,
+`Q ≔ R*` then `{y ∈ V | ∃ x ∈ X: Q_{x,y}}` (B3); `R*_{x,y}` written without the name is not read yet. The image of X
+is also `χ_Xᵀ R*`, with X a subset computed with `≔` (8.18, B2).
 
 **Engines.** Reference and Faer compute the three operations with the kernel (rows of 64-bit words: the product by
 rows, R⁺ by Warshall on packed rows, docs/BooleanAlgebra.md); Candle with its tensors (the product of numbers
@@ -2819,6 +2825,28 @@ R⁺ has 1 → 2, 1 → 3, 2 → 3, 4 → 4; R* has those and 1 → 1, 2 → 2, 
 supply}, the hooks H = {safety, ethernet, power} and the rules {r1, r2, r3, r4}, B ∈ 𝔹^{P×H} with plc → safety,
 ethernet; contactor → safety, power; supply → power, and C ∈ 𝔹^{H×R} with safety → r1, r2; ethernet → r2, r3;
 power → r4: B · C gives plc → r1, r2, r3; contactor → r1, r2, r4; supply → r4.
+
+**Two planes: what is known to hold and what is known not to (BM, for a consumer such as mantle-compliance).** A
+classification known only in part is two relations over the same sets, Y and N in 𝔹^{K×R}: Y_{k,r} when k is known to
+lead to r, N_{k,r} when k is known not to; neither is unknown, and both is a contradiction the consumer has to find.
+For the occurrences P of a bill of materials, each one a member of P even when two are of the same product, and
+H ∈ 𝔹^{P×K} their classification:
+
+```
+let P, K, R be sets
+let H ∈ 𝔹^{P×K}
+let Y, N ∈ 𝔹^{K×R}
+C ≔ H · Y          # some feature of p leads to r
+E ≔ H · N          # some feature of p is known not to lead to r
+both ≔ C ∧ E
+open ≔ ¬C ∧ ¬E
+```
+
+The four results are relations in 𝔹^{P×R}, computed for all the occurrences at once by products of the semiring: no
+solver runs. What they mean is the consumer's, not moqui-math's: a candidate is decided by the conditions of its
+rule, `E` is not an exclusion by itself, `both` is to be resolved, and `open` stays unknown. With the products above
+as occurrences, Y = C of the example and N with power → r1 and ethernet → r4: C is as above; E has plc → r4,
+contactor → r1 and supply → r1; both has contactor → r1; open has contactor → r3 and supply → r2, r3.
 
 ## 9. Performance
 

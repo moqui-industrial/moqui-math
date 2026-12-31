@@ -206,3 +206,66 @@ fn comparisons_agree_with_their_definition_on_every_engine() {
         }
     }
 }
+
+const COUNTS: &str = "definition Counted : LinearAlgebra
+  let N be a set
+  let v ∈ ℝ^N
+  let W ∈ ℝ^{3×N}
+  S ≔ {x ∈ N | v_x > 0}
+  card ≔ |S|
+  unique ≔ ∃! x ∈ N: v_x > 0
+  ones ≔ sum(𝟙(v > 0))
+  all ≔ sum(𝟙(W > 0))
+  rows ≔ sum(𝟙(W > 0); dim = 2)
+
+model counted ≔ Counted solved by Direct
+";
+
+/// |S|, ∃! and sums of 𝟙 counted on the words of a packed mask (docs/BooleanAlgebra.md, section 6): sets with exactly
+/// k members for k at the edges of words, in carriers with and without a partial last word, against counts made here.
+#[test]
+fn counts_of_packed_masks_agree_with_their_definition_on_every_engine() {
+    let ir = ir_of(COUNTS);
+    let request = request();
+    for k in [0usize, 1, 2, 63, 64, 65, 127, 128, 129, 10_000] {
+        for extra in [0usize, 3, 64] {
+            let n = k + extra;
+            if n == 0 {
+                continue;
+            }
+            // k positive members spread over the carrier, the others zero or negative
+            let mut v: Vec<f64> = (0..n).map(|i| if i % 2 == 0 { 0.0 } else { -1.0 }).collect();
+            let step = if k == 0 { 1 } else { n / k };
+            let mut placed = 0;
+            let mut i = 0;
+            while placed < k {
+                if v[i] <= 0.0 {
+                    v[i] = 1.0 + i as f64;
+                    placed += 1;
+                }
+                i = (i + step.max(1)) % n;
+            }
+            let w = numbers(3 * n, 21);
+            let mut inputs = Inputs::default();
+            inputs.tensors.insert("v".into(), TensorData::new(vec![n], v.clone()).unwrap());
+            inputs.tensors.insert("W".into(), TensorData::new(vec![3, n], w.clone()).unwrap());
+            inputs.sets.insert("N".into(), (0..n).map(|i| format!("m{i}")).collect());
+            let positive = w.iter().filter(|x| **x > 0.0).count() as f64;
+            let rows: Vec<f64> = (0..3).map(|r| w[r * n..(r + 1) * n].iter().filter(|x| **x > 0.0).count() as f64).collect();
+            for engine in ENGINES {
+                let mut plan = ProviderRegistry::with_builtin_pure_rust()
+                    .get(engine)
+                    .unwrap()
+                    .compile(&ir, &request)
+                    .unwrap_or_else(|e| panic!("{engine}: {}", e.message));
+                let out = plan.execute(&inputs, &RunBudget::new(60, 1 << 30)).unwrap_or_else(|e| panic!("{engine}: {}", e.message));
+                let at = format!("{engine}, k = {k}, n = {n}");
+                assert_eq!(value(&out, "card"), vec![k as f64], "{at}: |S|");
+                assert_eq!(value(&out, "unique"), vec![one(k == 1)], "{at}: ∃!");
+                assert_eq!(value(&out, "ones"), vec![k as f64], "{at}: sum 𝟙");
+                assert_eq!(value(&out, "all"), vec![positive], "{at}: sum 𝟙 of a matrix");
+                assert_eq!(value(&out, "rows"), rows, "{at}: sum 𝟙 along an axis");
+            }
+        }
+    }
+}

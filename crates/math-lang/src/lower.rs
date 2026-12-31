@@ -8059,6 +8059,12 @@ impl<'a> Lowerer<'a> {
             && let [(_, l), (_, r)] = vals.as_slice()
         {
             self.same_sets(&l.shape, &r.shape);
+        } else if in_order_roles(ttype).is_some() || BOOLEAN_OPS.contains(&ttype) || ttype == "TtTensorPow" {
+            // the other operations element by element (comparisons, ∧ ∨ ⊕, max, min, …): every array against the first
+            let arrays: Vec<&Val> = vals.iter().map(|(_, v)| v).filter(|v| !v.shape.is_empty()).collect();
+            for v in arrays.iter().skip(1) {
+                self.same_sets(&arrays[0].shape, &v.shape);
+            }
         }
         if self.boolean_types(ttype, &vals) {
             self.bools.insert(id.to_string());
