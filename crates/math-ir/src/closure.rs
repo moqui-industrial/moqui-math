@@ -499,6 +499,26 @@ mod target_tests {
 mod identification_tests {
     use super::*;
 
+    /// AX41: a `MathModelData` of two owners, written past the EECA that refuses it, is refused by the reader
+    /// too, naming the record: a model is never read with a link it does not own alone.
+    #[test]
+    fn a_link_of_two_owners_is_refused_when_read() {
+        let seed = |owners: &str| {
+            format!(
+                r#"<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="D" modelName="d" modelTypeEnumId="MmtDlFeedforward" versionNumber="1"/>
+    <moqui.math.MathModel mathModelId="M" mathModelDefId="D"/>
+    <moqui.math.MathModelData mathModelDataId="L" {owners} purposeEnumId="MmdpModelInputs" dataTypeEnumId="MmdtParameter"/>
+</entity-facade-xml>"#
+            )
+        };
+        let ir = MathIr::from_seed_xml(&seed(r#"mathModelId="M""#)).unwrap();
+        assert!(closure("M", &ir).unwrap().is_some(), "one owner is read");
+        let both = MathIr::from_seed_xml(&seed(r#"mathModelId="M" mathModelDefId="D""#)).unwrap();
+        let e = closure("M", &both).unwrap_err();
+        assert!(e.contains("\"L\"") && e.contains("exactly one owner required"), "{e}");
+    }
+
     /// ID12, ID13 (M4.2): an identification in an external registry goes through the IR as it is, and it is not part
     /// of a model's closure, so adding or correcting one leaves the model's computational identity as it was.
     #[test]

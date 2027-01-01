@@ -469,3 +469,41 @@ feature("the Euclidean groups of the seed have their places, which a second load
         JSON.stringify(back) == JSON.stringify(loaded.r3)
     }
 })
+
+feature("a member substituted or a size changed makes an earlier result unusable, a model not rewritten keeps its own, and a run that is not there is refused (F19, F21, F22, F24)", {
+    when() {
+        login("john.doe")
+        call(S + "load#Math", { text: TEXT, persist: true, replace: true })
+        call(S + "load#Math", { text: READER, persist: true, replace: true })
+        const read = (runId) => call(S + "run#MathModel", { mathModelId: "reads_named", outputs: ["Y"], inputs: { P: { mathModelRunId: runId, symbol: "P" } } }).results.Y
+        const produce = (model) => call(S + "run#MathModel", { mathModelId: model, outputs: ["P", "T"] }).mathModelRunId
+        const rewrite = (from, to) => call(S + "load#Math", { text: TEXT.replace(from, to), persist: true, replace: true })
+        // F24: a value of first_order changed; second_order was not rewritten, its result stays usable. A member
+        // would not do: the two models share the set types of their definition, whose members are in the closure
+        // of both (Language.md 11.2, rule 5)
+        const before = produce("first_order"), second = produce("second_order")
+        rewrite("A = [1 2 3; 4 5 6]", "A = [1 2 3; 4 5 7]")
+        const changed = failure(() => read(before))
+        const kept = read(second)
+        call(S + "load#Math", { text: TEXT, persist: true, replace: true })
+        // F21: high becomes top in first_order
+        const first = produce("first_order")
+        rewrite("where I = (east, west), J = (pressure, temperature, flow), K = (low, high)", "where I = (east, west), J = (pressure, temperature, flow), K = (low, top)")
+        const substituted = failure(() => read(first))
+        // F22: first_order with three members of K
+        const three = produce("first_order")
+        rewrite("J = (pressure, temperature, flow), K = (low, high),\n        v = (1, 2), A = [1 2 3; 4 5 6], B = [10 0; 1 2; 0 1]",
+            "J = (pressure, temperature, flow), K = (low, mid, high),\n        v = (1, 2), A = [1 2 3; 4 5 6], B = [10 0 0; 1 0 2; 0 0 1]")
+        const resized = failure(() => read(three))
+        // F19: a run that is not there
+        const missing = failure(() => read("NoSuchRun"))
+        return { changed, substituted, kept, resized, missing }
+    },
+    then({ changed, substituted, kept, resized, missing }) {
+        String(changed).includes("E031")
+        String(substituted).includes("E031")
+        String(resized).includes("E031")
+        JSON.stringify(kept) == JSON.stringify([[24, 14], [90, 32]])
+        missing != null
+    }
+})

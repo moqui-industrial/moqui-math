@@ -1888,3 +1888,46 @@ The user's decision after R011: the units the framework lacks are rows of the se
 | Worker, server, `moqui check` | fake worker, image rebuilt, worker tests, server build, check: rc 0 | PASS |
 | moqui-math, mantle-compliance | 295/295, 123/123; data file refused: mr-home `HomeSetupData07MapProfile.xml` | PASS |
 | moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |
+
+## The other three registers closed for 0.1.0
+
+`release-checks.csv` was not the only register with rows of class RELEASE: `coordinate-axis-checks.csv` had 35 open,
+`composition-verification.csv` 17 and `notation-verification.csv` 9. Each row now names the test that proves it, or
+says why it waits for the next release. Most were already proved by tests written for other rows; the rows below
+needed a test or a fix of their own.
+
+**A defect found and fixed.** A size given by a scalar (`let n ∈ ℕ`, `let w ∈ ℝ^n`, `where n = 3, w = (1, 2, 3)`)
+was read only from the inputs of the run: from the `where` of a stored model it gave "the size of `w` is not given",
+and the check of the declared shape turned the size not yet known (`-1` on `TensorAxis`) into 0. At the run the size
+is now the value of the scalar, from the inputs or the `where`, a whole number of 0 or more (`E014` otherwise), and
+a size still unknown is not compared ([Language.md](Language.md) 8.3, AX07, AX14).
+
+**What two models of one definition share.** The models of a definition share its set types, and a set type's
+`Enumeration`s are in the closure of each (11.2, rule 5). A member written by one model is therefore a change of
+the other: F24 ("a result of a model not rewritten stays usable") holds for a value changed, not for a member
+added. This is the documented closure, not a defect, and the register says so.
+
+| Check | Test | Result |
+|---|---|---|
+| A size given by a scalar comes from the `where`; values that do not fit it are refused (AX07, AX14) | `parameter_size.rs` (Reference, Faer); `MathNamedAxes.spec.js` (cold read) | PASS |
+| After every cache is cleared, the model by id runs on Reference, Faer and Candle with `W = (2, 4, 6)`, `P` by (I, K), `Pᵀ` by (K, I) (AX08, AX39, F13) | `MathNamedAxes.spec.js` | PASS |
+| A member substituted and a size changed make a result unusable; a value changed in one model leaves the other's usable; a run not there is refused (F19, F21, F22, F24) | `MathResultAxes.spec.js` | PASS |
+| A link of two owners, written around the ECA, is refused when read (AX41) | `closure.rs` `a_link_of_two_owners_is_refused_when_read` | PASS |
+| A method whose engine is not there is refused with the alternatives, never run by another (MC49, MC50) | `services.rs` `a_method_whose_engine_is_not_there_is_refused_never_run_by_another` | PASS |
+| Two loads of one model in transactions open at once: one whole version or a conflict (MC58, N47) | `MathPersist.spec.js` | PASS |
+| The log of a refused projection has the projection and the entity, never the article's text (N45) | the moqui-math suite log, `ObjIn_Art` | PASS |
+| Collections of records outside the roles of a graph: composite keys, permissions (CS08, CS09, F33, F34) | not read in 0.1.0 | NEXT |
+
+Counts of class RELEASE after this section: `release-checks.csv` 184 PASS, 2 PARTIAL (R005, the live column types,
+which needs the database credentials this work does not read; R042, a restart of the server, which the harness
+cannot do: the run from records alone after every cache is cleared stands in); `coordinate-axis-checks.csv` 31 PASS,
+4 NEXT; `composition-verification.csv` 17 PASS; `notation-verification.csv` 9 PASS.
+
+| Check | Test | Result |
+|---|---|---|
+| Italian messages | one new row (`E014`, a dimension that is not a whole number of 0 or more); untranslated at the baseline of 20 | PASS |
+| Crates | math-engines 554, math-lang 126, root 51, math-ir 27, worker-proto 2, math-text 1: 0 failed; `--locked` | PASS |
+| Worker, server, `moqui check` | fake worker, image rebuilt, worker tests, server build, check: rc 0 | PASS |
+| Lints | scripts: `CatalogTime.js:5` (catalog agent); entities: the framework's baseline | open, reported |
+| moqui-math, mantle-compliance | 298/298, 123/123; data file refused: mr-home `HomeSetupData07MapProfile.xml` | PASS |
+| moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |

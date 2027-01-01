@@ -120,3 +120,49 @@ feature("a connection keeps the members of each axis: the same order runs, anoth
         String(other.problem).includes("E027") && String(other.problem).includes("the member 1 of K was low and is cold")
     }
 })
+
+const COLD = `definition NamedCold "a table over I × K and its transpose, and a length from a parameter" : LinearAlgebra, Analysis
+  let I, J, K be ordered sets
+  let A ∈ ℝ^{I×J}
+  let B ∈ ℝ^{J×K}
+  let n ∈ ℕ
+  let w ∈ ℝ^n
+  P ≔ A B
+  Q ≔ Pᵀ
+  W ≔ 2 · w
+
+model cold_reference ≔ NamedCold solved by Reference
+  where I = (east, west), J = (pressure, temperature, flow), K = (low, high),
+        A = [1 2 3; 4 5 6], B = [10 0; 1 2; 0 1], n = 3, w = (1, 2, 3)
+
+model cold_faer ≔ NamedCold solved by Direct
+  where I = (east, west), J = (pressure, temperature, flow), K = (low, high),
+        A = [1 2 3; 4 5 6], B = [10 0; 1 2; 0 1], n = 3, w = (1, 2, 3)
+
+model cold_candle ≔ NamedCold solved by Candle
+  where I = (east, west), J = (pressure, temperature, flow), K = (low, high),
+        A = [1 2 3; 4 5 6], B = [10 0; 1 2; 0 1], n = 3, w = (1, 2, 3)
+`
+
+feature("after every cache is cleared, a model run by its id on Reference, Faer and Candle reads I × K and K × I and a length from a parameter from its records (AX07, AX08, AX14, AX39)", {
+    when() {
+        login("john.doe")
+        call(S + "load#Math", { text: COLD, persist: true, replace: true })
+        ec.cache.clearAllCaches()
+        const read = (model) => {
+            const run = call(S + "run#MathModel", { mathModelId: model })
+            const [I, K] = ["I", "K"].map((s) => members(model, s))
+            const engine = JSON.parse(ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", run.mathModelRunId)
+                .useCache(false).one().parameters).engine
+            return { engine, P: byNames(run.results.P, [I, K]), Q: byNames(run.results.Q, [K, I]), W: run.results.W }
+        }
+        return { runs: ["cold_reference", "cold_faer", "cold_candle"].map(read) }
+    },
+    then({ runs }) {
+        runs.map((r) => r.engine).join(" ") == "MmsmReference MmsmFaer MmsmCandle"
+        // A B by hand: [12 7; 45 16] by (I, K); its transpose by (K, I)
+        runs.every((r) => r.P["east|low"] == 12 && r.P["east|high"] == 7 && r.P["west|low"] == 45 && r.P["west|high"] == 16)
+        runs.every((r) => r.Q["low|east"] == 12 && r.Q["high|east"] == 7 && r.Q["low|west"] == 45 && r.Q["high|west"] == 16)
+        runs.every((r) => JSON.stringify(r.W) == "[2,4,6]")
+    }
+})

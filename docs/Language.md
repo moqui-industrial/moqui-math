@@ -613,7 +613,9 @@ solving methods of `MoquiConf.xml` (8.6).
   without members gives the axis `axisSize="-1"`, the axes before it `axisStride="-1"` and the
   set symbol in `shape` (`[J]`, `[I,J]`) (S1); an axis given by a scalar without value has `axisSize="-1"` (dynamic, as in ONNX),
   `purposeEnumId="TapParameter"`, `label` = the scalar (the scalar itself is the indexing system's), and every
-  stride that depends on it is −1; a numeric axis has `purposeEnumId="TapFeature"`.
+  stride that depends on it is −1; at the run its size is the value the scalar has there, from the inputs or the
+  where of the model (`let w ∈ ℝ^n` with `where n = 3, w = (1, 2, 3)`), a whole number of 0 or more as any
+  dimension (`E014` otherwise); a numeric axis has `purposeEnumId="TapFeature"`.
 - **A dimension is a whole number** (A6): a literal or a scalar with a value, of 0 or more and below 2⁵³. A scalar
   `let n = 3.7` used as a dimension is `M047`, never cut to 3; so are a negative, an infinite and a too large one.
   0 is an empty axis, allowed where the construct allows it (an axis of an array); a coordinate space needs 1 or more

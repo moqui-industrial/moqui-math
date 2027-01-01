@@ -1867,6 +1867,25 @@ mod tests {
         assert!(e.starts_with("inputs.n: the whole number 9007199254740993"), "{e}");
     }
 
+    /// MC49, MC50: the engine of a method is that engine or an error, never another in its place. Without a worker, a
+    /// method of a worker engine is refused, saying why and naming the methods that have an engine; a server engine
+    /// is itself.
+    #[test]
+    fn a_method_whose_engine_is_not_there_is_refused_never_run_by_another() {
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/MoquiConf.xml")).unwrap();
+        let mut conf = crate::conf::MathConf::parse_table(&text).unwrap();
+        conf.worker_path = String::new();
+        let registry = math_engines::ProviderRegistry::with_builtin_pure_rust();
+        assert_eq!(choose_engine(&conf, "MmsmDirect", &registry).unwrap(), ("MmsmFaer".to_string(), false));
+        for method in ["MmsmLibTorch", "MmsmOnnx", "MmsmSimplex"] {
+            let e = choose_engine(&conf, method, &registry).unwrap_err().to_string();
+            assert!(e.contains(&format!("(method {method}) not available: worker not installed")), "{e}");
+            assert!(e.contains("alternatives:") && e.contains("MmsmDirect (MmsmFaer)"), "{e}");
+        }
+        let e = choose_engine(&conf, "MmsmJax", &registry).unwrap_err().to_string();
+        assert!(e.starts_with("no engine for MmsmJax"), "{e}");
+    }
+
     /// A plan that works until it is told to stop.
     struct Busy;
 

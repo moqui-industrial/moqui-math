@@ -385,3 +385,37 @@ feature("a model is run again from its records alone after every cache is cleare
         JSON.stringify(again.results) == JSON.stringify(first.results)
     }
 })
+
+feature("two loads of one model in transactions open at the same time leave one whole version, or a conflict, never a mix (MC58, N47)", {
+    when() {
+        login("john.doe")
+        const texts = [plan("ConcPlanning", "conc_plan", true), plan("ConcPlanning", "conc_plan", false)]
+        call("moqui.math.MathServices.load#Math", { text: texts[1], persist: true, replace: true })
+        // each thread its own connection and transaction: it loads, holds the transaction open, then commits
+        const outcomes = parallel(2, (n, a) => {
+            login("john.doe")
+            ec.artifactExecution.disableAuthz()
+            const began = ec.transaction.begin(60)
+            try {
+                call("moqui.math.MathServices.load#Math", { text: a.texts[n], persist: true, replace: true })
+                const loaded = Date.now()
+                sleep(1500)
+                ec.transaction.commit(began)
+                return { ok: true, loaded }
+            } catch (e) {
+                ec.transaction.rollback(began, "MC58 a load that could not finish", null)
+                return { ok: false, error: String(e) }
+            }
+        }, { texts }, { transaction: false })
+        const premium = ec.entity.find("moqui.math.Transformation").condition("transformationId", "ConcPlanning_premium")
+            .useCache(false).count()
+        const run = call("moqui.math.MathServices.run#MathModel", { mathModelId: "conc_plan" })
+        return { outcomes, premium, run }
+    },
+    then({ outcomes, premium, run }) {
+        outcomes.some(o => o.ok)
+        run.status == "Solved"
+        // the floor and its constraint together, or neither: 1700 with the constraint, 2200 without it
+        premium > 0 ? Math.abs(run.results.objective - 1700) < 1e-6 : Math.abs(run.results.objective - 2200) < 1e-6
+    }
+})

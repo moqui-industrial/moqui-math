@@ -1622,6 +1622,7 @@ impl<'a> ModelView<'a> {
                         .collect();
                 }
                 let refs = self.axis_refs(id);
+                let domains = crate::indexing::axes(self.ir, "moqui.math.Tensor", id).ok().flatten().unwrap_or_default();
                 axes.iter()
                     .enumerate()
                     .map(|(k, (_, x))| {
@@ -1635,7 +1636,25 @@ impl<'a> ModelView<'a> {
                                 None => Err(self.no_members(set)),
                             };
                         }
-                        parse(num(x, "axisSize").map(|v| v as i64)).ok_or_else(|| self.free(id))
+                        if let Some(size) = parse(num(x, "axisSize").map(|v| v as i64)) {
+                            return Ok(size);
+                        }
+                        // a size given by a scalar: the value it has at the run, from the inputs or the where
+                        // (Language.md 8.3)
+                        if let Some(crate::indexing::Domain::Parameter(p)) = domains.get(k) {
+                            let Ok(v) = self.parameter_value(p) else {
+                                return Err(self.free(id));
+                            };
+                            if v.is_finite() && v >= 0.0 && v.fract() == 0.0 && v < 9_007_199_254_740_992.0 {
+                                return Ok(v as usize);
+                            }
+                            return Err(MathError::coded(
+                                "E014",
+                                text!("a dimension of `${name}` is ${value}, not a whole number of 0 or more", name = self.symbol_of_record(id).map(|s| s.name.clone()).unwrap_or_else(|| id.to_string()), value = v.to_string()),
+                                id,
+                            ));
+                        }
+                        Err(self.free(id))
                     })
                     .collect()
             }
@@ -1726,21 +1745,23 @@ impl<'a> ModelView<'a> {
         };
         // the model's values were given for the members of its where; the run may give other members (E003)
         if entity == "moqui.math.Tensor" && source != id {
-            let declared: Vec<usize> = {
-                let mut axes: Vec<(i64, usize)> = records(self.ir, "moqui.math.TensorAxis")
+            // an axis of size −1 is dynamic (a size given by a scalar): no size declared to compare
+            let declared: Vec<Option<usize>> = {
+                let mut axes: Vec<(i64, Option<usize>)> = records(self.ir, "moqui.math.TensorAxis")
                     .filter(|(_, x)| x.get("tensorId") == Some(&source))
                     .map(|(_, x)| {
                         (
                             x.get("axisIndex").and_then(|v| v.parse().ok()).unwrap_or(0),
-                            num(x, "axisSize").unwrap_or(-1.0).max(0.0) as usize,
+                            num(x, "axisSize").filter(|v| *v >= 0.0).map(|v| v as usize),
                         )
                     })
                     .collect();
                 axes.sort();
                 axes.into_iter().map(|(_, n)| n).collect()
             };
-            if declared.len() == shape.len() && declared != shape {
+            if declared.len() == shape.len() && declared.iter().zip(&shape).any(|(d, s)| d.is_some_and(|d| d != *s)) {
                 let name = sym.as_ref().map_or(id, |s| s.name.as_str());
+                let declared: Vec<usize> = declared.iter().zip(&shape).map(|(d, s)| d.unwrap_or(*s)).collect();
                 return Err(self.size_mismatch(id, name, &declared, &shape));
             }
         }
