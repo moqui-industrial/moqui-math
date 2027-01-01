@@ -1874,3 +1874,17 @@ refused (a JS boolean, a scalar in 𝔹 where booleans are taken).
 | Lints | scripts: `CatalogTime.js:5` (catalog agent); entities: the framework's baseline, none of moqui-math's an error | open, reported |
 | moqui-math, mantle-compliance | 295/295, 123/123; the data files refused are mr-home `HomeSetupData07MapProfile.xml` (every run) and, in one run on 1 January 2027, mr-boss `56Accounting.xml` (no fiscal period for the date) | PASS |
 | moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored, with the system ONNX Runtime 1.23.2 | FAIL (2 known) |
+
+## The bare units rad, deg, N, Hz, W and V in the seed
+
+The user's decision after R011: the units the framework lacks are rows of the seed of moqui-math. [Language.md](Language.md) 2.3.
+
+| Check | Test | Result |
+|---|---|---|
+| `rad`, `deg`, `N`, `Hz`, `W`, `V` translate with the files alone to `ANG_rad`, `ANG_deg`, `FRC_N`, `TF_Hz`, `PW_W`, `ELEC_V`; `W + [w]` is `M008`, as `m + cm` | `lib.rs` `the_bare_units_of_the_seed_are_units` | PASS |
+| The same six are units on the server; `[zq]` is `M008` naming it | `MathVocabulary.spec.js` | PASS |
+| `TF_Hz`, `ELEC_V`, `UT_ELECTRIC_POTENTIAL` are the rows of mantle-compliance, the same: both components load with them | mantle-compliance 123/123 | PASS |
+| Crates | math-engines 552, math-lang 126, root 50, math-ir 26, worker-proto 2, math-text 1: 0 failed; `--locked` | PASS |
+| Worker, server, `moqui check` | fake worker, image rebuilt, worker tests, server build, check: rc 0 | PASS |
+| moqui-math, mantle-compliance | 295/295, 123/123; data file refused: mr-home `HomeSetupData07MapProfile.xml` | PASS |
+| moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |

@@ -1736,6 +1736,19 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Kinematic Viscosity" enumId="UT_KINEMATIC_VISCOSITY" enumTypeId="UomType"/>
     <moqui.basic.Uom uomId="ANGVEL_rad_s" uomTypeEnumId="UT_ANGULAR_VELOCITY" abbreviation="rad/s" description="Radians per second"/>
     <moqui.basic.Uom uomId="KVISC_m2_s" uomTypeEnumId="UT_KINEMATIC_VISCOSITY" abbreviation="m2/s" description="Square meters per second"/>
+    <!-- The bare units of Language.md 2.3 that the framework lacks. TF_Hz, ELEC_V and UT_ELECTRIC_POTENTIAL are the rows
+         mantle-compliance writes, the same, so that either component loads them alike. -->
+    <moqui.basic.Enumeration description="Angle" enumId="UT_ANGLE_MEASURE" enumTypeId="UomType"/>
+    <moqui.basic.Uom uomId="ANG_rad" uomTypeEnumId="UT_ANGLE_MEASURE" abbreviation="rad" description="Radian"/>
+    <moqui.basic.Uom uomId="ANG_deg" uomTypeEnumId="UT_ANGLE_MEASURE" abbreviation="deg" description="Degree of arc"/>
+    <moqui.basic.UomConversion uomConversionId="ANG_rad_deg" uomId="ANG_rad" toUomId="ANG_deg" conversionFactor="57.29577951308232"/>
+    <moqui.basic.Enumeration description="Force" enumId="UT_FORCE_MEASURE" enumTypeId="UomType"/>
+    <moqui.basic.Uom uomId="FRC_N" uomTypeEnumId="UT_FORCE_MEASURE" abbreviation="N" description="Newton"/>
+    <moqui.basic.Uom uomId="PW_W" uomTypeEnumId="UT_POWER_MEASURE" abbreviation="W" description="Watt (SI symbol)"/>
+    <moqui.basic.UomConversion uomConversionId="PW_W_w" uomId="PW_W" toUomId="PW_w" conversionFactor="1"/>
+    <moqui.basic.Uom uomId="TF_Hz" uomTypeEnumId="UT_TIME_FREQ_MEASURE" abbreviation="Hz" description="Hertz (frequency)"/>
+    <moqui.basic.Enumeration enumId="UT_ELECTRIC_POTENTIAL" enumTypeId="UomType" description="Electric potential (voltage)"/>
+    <moqui.basic.Uom uomId="ELEC_V" uomTypeEnumId="UT_ELECTRIC_POTENTIAL" abbreviation="V" description="Volt"/>
 
     <!-- Tensor Purpose: a set of tuples (Language.md 8.10) -->
     <moqui.basic.Enumeration enumId="TpTupleSet" enumTypeId="TensorPurpose" description="Set of Tuples of Members"/>

@@ -205,16 +205,18 @@ feature("each service asks for its permission: a user with one of the two is ref
     }
 })
 
-feature("on the server a currency is a unit and a name without a Uom is M008 with its reason, as the files alone say (R011, R013)", {
+feature("on the server a currency is a unit, the six bare units of the seed are units, and a name without a Uom is M008 with its reason, as the files alone say (R011, R013)", {
     when() {
         login("john.doe")
         const check = (unit) => (call(S + "check#Math", { text: "definition U : LinearAlgebra\n  let x ∈ ℝ " + unit + "\n" }).diagnostics || [])
-        return { usd: check("USD"), newton: check("N"), w: check("[w]"), kelvin: check("K"),
+        const bare = ["rad", "deg", "N", "Hz", "W", "V"].map(check)
+        return { usd: check("USD"), bare, missing: check("[zq]"), w: check("[w]"), kelvin: check("K"),
             mixed: call(S + "check#Math", { text: "definition T : LinearAlgebra\n  let a ∈ ℝ [C],  b ∈ ℝ [K]\n  d ≔ a + b\n" }).diagnostics || [] }
     },
-    then({ usd, newton, w, kelvin, mixed }) {
+    then({ usd, bare, missing, w, kelvin, mixed }) {
         usd.length == 0 && w.length == 0 && kelvin.length == 0
-        newton.length == 1 && newton[0].code == "M008" && newton[0].message.includes("no Uom with abbreviation `N`")
+        bare.every(d => d.length == 0)
+        missing.length == 1 && missing[0].code == "M008" && missing[0].message.includes("`zq`")
         mixed.length == 1 && mixed[0].code == "M008" && mixed[0].message.includes("`C` vs `K`")
     }
 })

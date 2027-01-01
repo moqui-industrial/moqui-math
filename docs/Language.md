@@ -38,9 +38,12 @@ No imperative loops (`for`, `while`), imperative conditionals (`if ... { ... }`)
   the symbol.
 - Written bare, a unit is made of the names the parser knows as units: `m`, `cm`, `mm`, `km`, `m²`, `m³`, `s`, `ms`,
   `rad`, `deg`, `kg`, `g`, `N`, `Pa`, `J`, `W`, `Hz`, `K`, `V`, `A`, `mol`, `USD`, `EUR`. A bare name is still looked
-  up among the `Uom`s by abbreviation, `M008` when none has it: the vocabulary of MR Moqui has no `Uom` for `rad`,
-  `deg`, `N`, `Hz`, `W` (its watt is `w`, written `[w]`) or `V`, so these are `M008` until a component writes one
-  (mantle-compliance writes `V` and `Hz`: on a server with it they are units, in the files of moqui-math alone not); the
+  up among the `Uom`s by abbreviation, `M008` when none has it. The framework's units lack `rad`, `deg`, `N`, `Hz`, `W`
+  (its watt is `w`, written `[w]`) and `V`, so the seed of moqui-math writes them: `ANG_rad` and `ANG_deg` of a new
+  type `UT_ANGLE_MEASURE`, `FRC_N` of `UT_FORCE_MEASURE`, `PW_W` (the watt by its SI symbol, beside the framework's
+  `PW_w`, with a conversion of factor 1), and `TF_Hz`, `ELEC_V` and `UT_ELECTRIC_POTENTIAL` as mantle-compliance writes
+  them, the same rows, so that either component loads them alike. Units are compared by what is written, as `m` and
+  `cm` are: `W + w` is `M008` as `m + cm` is. The
   currencies `USD` and `EUR` are rows of the framework's currency data, which the server's vocabulary holds and the
   vocabulary of the files alone (8.0) does not, the one difference between the two (R011, R013). Any other unit of the
   vocabulary (8.0) is written in square brackets, as many books write a unit beside a number: `2 [h]`,

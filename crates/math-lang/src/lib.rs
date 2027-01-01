@@ -316,6 +316,20 @@ mod tests {
         }
     }
 
+    /// The bare units the framework lacks are in the seed of moqui-math (Language.md 2.3): each its own `Uom`, and
+    /// units are compared by what is written, so `W + w` is M008 as `m + cm` is.
+    #[test]
+    fn the_bare_units_of_the_seed_are_units() {
+        let vocab = SeedVocabulary::load_from_component_dir(&component_dir()).unwrap();
+        let tr = |body: &str| translate(&format!("definition U : CFD, Analysis\n{body}\n"), "u.math", &vocab, &Options::default());
+        for (unit, id) in [("rad", "ANG_rad"), ("deg", "ANG_deg"), ("N", "FRC_N"), ("Hz", "TF_Hz"), ("W", "PW_W"), ("V", "ELEC_V")] {
+            let xml = tr(&format!("  let x ∈ ℝ {unit}\n  y ≔ 2 {unit} + x")).unwrap_or_else(|d| panic!("{unit}: {d:?}")).xml;
+            assert!(xml.contains(&format!(r#"parameterUomId="{id}""#)), "{unit}: {xml}");
+        }
+        let mixed = tr("  let a ∈ ℝ W\n  let b ∈ ℝ [w]\n  y ≔ a + b").unwrap_err();
+        assert!(mixed.iter().any(|d| d.code == "M008"), "{mixed:?}");
+    }
+
     /// A unit in square brackets (Language.md 2.3): any `Uom` of the vocabulary, `in` and `min` too; the same records
     /// as the bare form; a bracket that holds a symbol or an expression is a parenthesis as before.
     #[test]
