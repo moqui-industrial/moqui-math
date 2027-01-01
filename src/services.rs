@@ -444,6 +444,8 @@ pub fn read_math_model(
 /// silently become a neighbour. A float, or a string with an exponent, is binary64 by choice and taken as it is.
 pub(crate) fn to_f64(v: &Value, name: &str) -> Option<Result<f64, Text>> {
     match v {
+        // 𝔹 fits ℤ and ℝ without loss: false and true are 0 and 1 (Language.md 8.18, data declared in 𝔹)
+        Value::Bool(b) => Some(Ok(f64::from(u8::from(*b)))),
         Value::I32(i) => Some(Ok(f64::from(*i))),
         Value::I64(i) => Some(whole(i128::from(*i), &i.to_string(), name)),
         Value::F64(f) => Some(Ok(*f)),
@@ -1829,6 +1831,8 @@ mod tests {
             (Value::I64(i64::MIN), i64::MIN as f64),
             (Value::I32(i32::MAX), f64::from(i32::MAX)),
             (Value::I32(0), 0.0),
+            (Value::Bool(true), 1.0),
+            (Value::Bool(false), 0.0),
             (decimal("0.10"), 0.1),
             (decimal("9007199254740992.000000"), 9_007_199_254_740_992.0),
             (Value::string("-17"), -17.0),

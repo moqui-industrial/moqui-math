@@ -234,11 +234,18 @@ pub fn matrix(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameter
                 Operator::Boundary => format!("∂_{k}"),
                 Operator::Coboundary => format!("δ_{}", k - 1),
             };
+            // where it comes from, as the answer says it: a later change of the mesh is a later Matrix (R025)
+            let described = format!(
+                "{symbol} of the mesh {id}{group}; rows {rows}; columns {columns}",
+                group = string(parameters, "meshGroupId").map(|g| format!(", group {g}")).unwrap_or_default(),
+                rows = m.rows.join(", "),
+                columns = m.columns.join(", ")
+            );
             let matrix_id =
                 facade
                     .default_transactions()?
                     .run(TransactionAttribute::UseOrBegin, Some(limit), || {
-                        write(&facade, &symbol, &value)
+                        write(&facade, &symbol, &described, &value)
                     })?;
             out.insert("matrixId".into(), Value::string(matrix_id));
         }
@@ -256,7 +263,7 @@ fn elements(m: &CellMatrix) -> Value {
 }
 
 /// Writes the matrix as a new `Matrix` with all its components: the mesh has no field that names it.
-fn write(facade: &EntityFacade, symbol: &str, value: &TensorData) -> Result<String, LibError> {
+fn write(facade: &EntityFacade, symbol: &str, description: &str, value: &TensorData) -> Result<String, LibError> {
     let kind = kind_of("moqui.math.Matrix");
     let Some((components, _)) = kind.components else {
         return Ok(String::new());
@@ -265,6 +272,7 @@ fn write(facade: &EntityFacade, symbol: &str, value: &TensorData) -> Result<Stri
     for (f, v) in Declared::default().record("", symbol, value) {
         row.set(f, v);
     }
+    row.set("description", Value::string(description));
     row.set_sequenced_id_primary(facade)?;
     let id = row.get(kind.id).and_then(Value::as_str).unwrap_or_default().to_string();
     row.create(facade)?;

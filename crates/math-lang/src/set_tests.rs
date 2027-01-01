@@ -173,6 +173,15 @@ fn the_subset_of_a_boolean_datum_is_a_subset() {
     assert_eq!(get(&s, "purposeEnumId"), Some("TpSubset"));
 }
 
+/// R009: a scalar declared in 𝔹 is a boolean where the operation takes booleans, as a vector in 𝔹 is, and a number in
+/// arithmetic (Language.md 8.18, data declared in 𝔹).
+#[test]
+fn a_scalar_declared_in_b_is_a_boolean_where_booleans_are_taken() {
+    let rs = records(&laws("  let c ∈ 𝔹\n  y ≔ 𝟙(c)\n  z ≔ ¬c ∧ (w > 0)\n  s ≔ c + w"));
+    let value = |sym: &str| rs.iter().any(|(_, a)| get(a, "symbol") == Some(sym));
+    assert!(value("y") && value("z") && value("s"), "the three formulas translate");
+}
+
 /// B3: a relation made by a comprehension over a product is a boolean matrix over the two sets, a subset of A × B
 /// (`TpSubset`), with no `Enumeration` of its pairs; an element-by-element definition with a quantifier is in 𝔹.
 #[test]

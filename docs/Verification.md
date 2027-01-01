@@ -1821,3 +1821,56 @@ The orchestrator's review of f4c34a6, point 5: R041, R042, R044, R045, R047, R05
 | moqui-math, mantle-compliance | 288/288, 123/123 | PASS |
 | moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |
 
+
+## Integer edges, decimals, keys and booleans, nonfinite values, meshes, vocabulary, inventory, register and freeze
+
+The orchestrator's review of f4c34a6, point 5, the rest of the RELEASE rows: R002, R003, R007–R011, R013, R022–R026,
+R032, R053, R055. [Language.md](Language.md) 2.3, 8.18 and the `E006` row, [Meshes.md](Meshes.md),
+[EntityInventory.md](EntityInventory.md).
+
+| Check | Test | Result |
+|---|---|---|
+| From JavaScript, ±(2⁵³ − 1), 2³¹ − 1, −2³¹, 0 and 2⁵³ + 2 come back from a run the same; the digit string 9007199254740993 is refused naming `inputs.a`; −0 comes back as 0 (R007) | `MathNumbers.spec.js` | PASS |
+| 0.10 + 0.20 in a text and 0.10 given as a string are their nearest binary64 values, the documented contract (R008) | same | PASS |
+| A JS `true` or `false` given to a datum in 𝔹 was refused as not a number: now 1 and 0 in every numeric input; `"Y"`, `"N"`, `"true"`, `""` and null refused by the input name (R009) | same; `services.rs` | PASS |
+| `𝟙(b)` and `¬b` of a scalar `let b ∈ 𝔹` were `M030`, as if b were a number: now a boolean where booleans are taken, as a vector in 𝔹 (R009) | `set_tests.rs`; `MathNumbers.spec.js` | PASS |
+| Members `00017`, `17`, `0`, `false`, `Y`, `N` are six names, each read by its own (sum 63); a member of no name was taken: now `E006`; a member twice `E006` (R009) | `MathNumbers.spec.js` | PASS |
+| `"NaN"` and `"inf"` are passed on, a sum of NaN is NaN, a solve with NaN refused by its own code, `∫_0^∞ e^{−t} dt` = 1 (R010) | same | PASS |
+| Units on the server as in the files alone: USD, `[w]`, K known, N `M008` with its reason, C + K `M008`; currencies are the only intended difference (R011, R013) | `MathVocabulary.spec.js` | PASS |
+| A persisted mesh matrix says its mesh, group, rows and columns and is a snapshot: a cell replaced afterwards changes the next call only (R022, R025); ∂∂ = 0 on a triangle and a tetrahedron, reversed cells, refusals of no mesh, a skipped dimension, a foreign cell (R023, R024) | `MathMesh.spec.js`; `cells.rs` | PASS |
+| A trajectory in a rotated frame over time, a change of coordinates on three engines, a permutation of result axes detected (R026) | `MathTrajectoryFrame.spec.js`, `MathFrames.spec.js`, `MathResultAxes.spec.js` | PASS |
+| `find` on Pumpkin: a witness checked apart; an unsatisfiable problem proved by enumerating every pair (R032) | `find.rs` | PASS |
+| 96 entities, one extend-entity, 43 views, one EECA, 3 seed files with their readers and writers; 18 entities without either, kept by decision (R003) | `scripts/entity-inventory.py` | PASS |
+| A fresh load: every moqui-math seed row loads; the files refused are of other components (R002) | every suite | PASS |
+
+**R053, the register.** Every RELEASE row marked PASS has its observation, command, revision and evidence of this
+release; none took its status from the historical columns alone. Every open row has an owner: the six NEXT rows
+without one (R027–R029, R046, R049, R052) are now `moqui-math, next release`. Open RELEASE rows after this section:
+R005 (the live column types need the database credentials, which are not read), R042 (a restart of the server
+process is not possible in the harness); R054, the final run, is the table below.
+
+**R055, the freeze.** Production changes since 10f8785, each against the decision that approved it:
+
+| Change | Decision |
+|---|---|
+| `CoordinateSystemAxis` added; `CoordinateSystem.vectorSpaceEnumId` optional; `TensorAxis` without `refEntityName`, `refPk*`, `domainMin`, `domainMax`, `uomId` | CoordinateSystemAxis plan and TensorAxis reduction to seven fields |
+| `Matrix.vectorSpaceEnumId` added, `domainSpaceEnumId` and `codomainSpaceEnumId` moved to `Transformation` | B7A and B7B, after mantle-compliance C4.1 |
+| Milliseconds to microseconds in the trajectory, run and performance entities; `MathModelDefIdentification` with its own id, dated; `TensorElement.indicesJson` removed (the indices are `TensorElementIndex` rows) | M4 and D9 (b291a01), review of the M4 block |
+| `MatrixContent` moved next to `Matrix`, no field changed | the user's request (1d17335) |
+| The `MathModelData` one-owner EECA | R018–R019, one owner per link (`E038`) |
+| Seed: `sequenceNum` on the axes of the Euclidean groups, `TpSubset` | Language.md 8.6 (an order is said), B2 (a computed subset) |
+| Grammar: the empty set, membership, quantifiers, comprehensions, products of sets, `R · S`, `R⁺`, `R*` | B1–B3 and BM3, written in Language.md before the code |
+| Dependencies: `sha2` in math-engines, already there, now also for the checksums of the boolean contract; `fixedbitset` and `roaring` for the benchmarks only (dev); `quick-xml` at build time for math-ir (R6); `moqui-db` dev only | BM5, BM7, R6 |
+
+No entity, field, enumeration, grammar form or dependency outside these decisions. This section adds no entity, field,
+enumeration or grammar form; it adds one refusal (`E006` for a member of no name) and accepts two inputs that were
+refused (a JS boolean, a scalar in 𝔹 where booleans are taken).
+
+| Check | Test | Result |
+|---|---|---|
+| Italian messages | one new row (`E006`, a member of no name); untranslated at the baseline of 20 | PASS |
+| Crates | math-engines 552, math-lang 125, root 50, math-ir 26, worker-proto 2, math-text 1: 0 failed; `--locked` | PASS |
+| Worker, server, `moqui check` | fake worker, image rebuilt, worker tests, server build, check: rc 0 | PASS |
+| Lints | scripts: `CatalogTime.js:5` (catalog agent); entities: the framework's baseline, none of moqui-math's an error | open, reported |
+| moqui-math, mantle-compliance | 295/295, 123/123; the data files refused are mr-home `HomeSetupData07MapProfile.xml` (every run) and, in one run on 1 January 2027, mr-boss `56Accounting.xml` (no fiscal period for the date) | PASS |
+| moqui-device | 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored, with the system ONNX Runtime 1.23.2 | FAIL (2 known) |

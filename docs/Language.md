@@ -37,7 +37,12 @@ No imperative loops (`for`, `while`), imperative conditionals (`if ... { ... }`)
   `b ≔ 2 A` could be 2 amperes or twice A, so it is M031. Write `2 · A` (or `2*A`) for the product, or rename
   the symbol.
 - Written bare, a unit is made of the names the parser knows as units: `m`, `cm`, `mm`, `km`, `m²`, `m³`, `s`, `ms`,
-  `rad`, `deg`, `kg`, `g`, `N`, `Pa`, `J`, `W`, `Hz`, `K`, `V`, `A`, `mol`, `USD`, `EUR`. Any other unit of the
+  `rad`, `deg`, `kg`, `g`, `N`, `Pa`, `J`, `W`, `Hz`, `K`, `V`, `A`, `mol`, `USD`, `EUR`. A bare name is still looked
+  up among the `Uom`s by abbreviation, `M008` when none has it: the vocabulary of MR Moqui has no `Uom` for `rad`,
+  `deg`, `N`, `Hz`, `W` (its watt is `w`, written `[w]`) or `V`, so these are `M008` until a component writes one
+  (mantle-compliance writes `V` and `Hz`: on a server with it they are units, in the files of moqui-math alone not); the
+  currencies `USD` and `EUR` are rows of the framework's currency data, which the server's vocabulary holds and the
+  vocabulary of the files alone (8.0) does not, the one difference between the two (R011, R013). Any other unit of the
   vocabulary (8.0) is written in square brackets, as many books write a unit beside a number: `2 [h]`,
   `let v ∈ ℝ₊ [km/h]`, `where L = 3 [fur]`. Inside the brackets every name is a unit, `in` (the inch) and `min` (the
   minute) too, joined by `/` or `·`, each with a power (`[m²/s]`, `[m^2/s]`); the whole is looked up by abbreviation
@@ -62,6 +67,10 @@ No imperative loops (`for`, `while`), imperative conditionals (`if ... { ... }`)
   integer, would become 2¹²⁷ and is refused). The guarantee is on the numbers given: the arithmetic is binary64, so a
   result can still round, as `n + 1` with `n = 9007199254740992`, whose exact value 2⁵³ + 1 binary64 does not hold, is
   9007199254740992 (an exact count past 2⁵³ is outside what the engines compute).
+  A value that is not finite can be given only as a string (JSON has no NaN or ∞): `"NaN"`, `"inf"`, `"-inf"` and
+  `"infinity"` are those binary64 values and are passed on, and each operation that cannot take them refuses them by
+  its own code (`E014`, `E023`, `E026`, `E032`, `E034`). ∞ written in the text as a bound (`∫_0^∞`, 8.12) is a limit,
+  not a number of the data. The sign of zero carries no meaning: −0 comes back as 0.
 
 ### 2.4 ASCII Aliases
 Canonical formatting uses Unicode; the lexer always accepts these ASCII equivalents:
@@ -2787,10 +2796,13 @@ as on paper:
   depends on both variables. The colon form keeps its meaning for a part of a boundary, `{(x, y) ∈ ∂Ω : x = 0}`
   (8.15): it is a relation only when the domain is a product of sets. `L ≔ P` of a relation is the same relation
   under another name.
-- *Data declared in 𝔹.* A datum `let b ∈ 𝔹^A` or `let R ∈ 𝔹^{A×B}` is a boolean where the operation takes booleans
+- *Data declared in 𝔹.* A datum `let b ∈ 𝔹`, `let b ∈ 𝔹^A` or `let R ∈ 𝔹^{A×B}` is a boolean where the operation takes booleans
   (`¬ ∧ ∨`, `𝟙`, a quantifier, the condition of a choice) and its 0 and 1 are numbers in arithmetic, as the binary
   unknowns of a problem are. `{x ∈ A | b_x}` is the subset of its true members, read by `|·|`, `∩ ∪ ∖` and the
-  quantifiers as any other.
+  quantifiers as any other. In the run `inputs` such a datum is given as 0 and 1, or as `false` and `true`, which are
+  0 and 1 in every numeric input (𝔹 fits ℤ and ℝ without loss). A string such as `"Y"`, `"N"`, `"true"` or the
+  empty string is not a number and is refused by the input's name, as any other: a boolean is never guessed from a
+  string.
 
 With A = {1, 2, 3, 4} and v = (−1, 2, 0, 3): S ≔ {x ∈ A | v_x > 0} = {2, 4}; `∀ x ∈ S: ∃ y ∈ A: v_x > v_y` is true;
 `∃ x ∈ S: ∀ y ∈ A: v_x ≥ v_y` is true (x = 4); `∃! x, y ∈ A: v_x + v_y = 5` is false, since (2, 4) and (4, 2) are
@@ -2912,7 +2924,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E003` | Data of a size other than the members of their set (also the `where`'s data when the `inputs` give other members) | `E003 c has 2 values but J has 3 members (standard, premium, deluxe)` |
 | `E004` | Data by member name whose names are not the members | `E004 c: deluxe is missing; premiun is not a member of J` |
 | `E005` | An element `x_{m}` at a member the run's set does not have | `E005 x_{premium}: premium is not a member of J (standard, deluxe)` |
-| `E006` | A member repeated in the `inputs`, or given as a number past 2⁵³, which is not exact; in the stored order of a set (8.6), a member without a place, two members at one place, or one name under two ids | `E006 J: standard repeated`, `E006 J: pressure and flow are both at place 2` |
+| `E006` | A member repeated in the `inputs`, a member of no name there (the empty string), or given as a number past 2⁵³, which is not exact; in the stored order of a set (8.6), a member without a place, two members at one place, or one name under two ids | `E006 J: standard repeated`, `E006 J: pressure and flow are both at place 2` |
 | `E007` | The members given to a set with a block `∀` (8.7) that are not whole numbers that increase | `E007 L: the members of a block ∀ are whole numbers that increase, not 2, 1` |
 | `E010` | A role the operation's type needs is missing (table below), or the parameter it reads by `ParameterDef` (`PowExponent`) | `E010 Transformation MatrixAlgebra_C (TtMatrixProduct): the role TotRight… is missing` |
 | `E011` | An operand, or a link of the model's `MathModelData`, names a record that is not there | `E011 TransformationOperand MatrixAlgebra_C/1: the Matrix X does not exist` |

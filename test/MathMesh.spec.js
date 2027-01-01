@@ -193,3 +193,31 @@ feature("a graph read as a mesh of dimension 1 has get#GraphMatrix's incidence a
         cost == 8
     }
 })
+
+feature("a Matrix written from a mesh keeps the records it was made from; a cell replaced afterwards is the next call's (R022, R025)", {
+    when() {
+        ec.entity.makeDataLoader().xmlText(`<entity-facade-xml type="seed">${mesh("MsRe")}${cell("MsRe", "c", 3)}${cell("MsRe", "a", 2)}${cell("MsRe", "b", 2)}
+${inc("MsRe", "c", "a", "Y")}${inc("MsRe", "c", "b", "N")}</entity-facade-xml>`).load()
+        const values = id => {
+            const m = ec.entity.find("moqui.math.Matrix").condition("matrixId", id).useCache(false).one()
+            const cs = ec.entity.find("moqui.math.MatrixComponent").condition("matrixId", id).orderBy("rowIndex,colIndex").useCache(false).list()
+            return { description: m.description, values: cs.map(c => c.realValue) }
+        }
+        const first = on("MsRe", { higherDimension: 3, persist: true })
+        // the face b replaced by e, oriented the other way
+        ec.entity.find("moqui.math.MeshKCellIncidence").condition("higherCellId", "MsRe_c").condition("lowerCellId", "MsRe_b").deleteAll()
+        ec.entity.find("moqui.math.MeshKCell").condition("meshKCellId", "MsRe_b").deleteAll()
+        ec.entity.makeDataLoader().xmlText(`<entity-facade-xml type="seed">${cell("MsRe", "e", 2)}${inc("MsRe", "c", "e", "Y")}</entity-facade-xml>`).load()
+        const now = on("MsRe", { higherDimension: 3 })
+        const second = on("MsRe", { higherDimension: 3, persist: true })
+        return { first, second, now, before: values(first.matrixId), after: values(second.matrixId) }
+    },
+    then({ first, second, now, before, after }) {
+        same(first.rowCells, ["MsRe_a", "MsRe_b"]) && same(first.values, [[1], [-1]])
+        same(now.rowCells, ["MsRe_a", "MsRe_e"]) && same(now.values, [[1], [1]])
+        first.matrixId != second.matrixId
+        // the first Matrix is still the matrix of the records it was made from, and says which they were
+        same(before.values, [1, -1]) && before.description == "∂_3 of the mesh MsRe; rows MsRe_a, MsRe_b; columns MsRe_c"
+        same(after.values, [1, 1]) && after.description == "∂_3 of the mesh MsRe; rows MsRe_a, MsRe_e; columns MsRe_c"
+    }
+})

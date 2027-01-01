@@ -1595,6 +1595,10 @@ impl<'a> Lowerer<'a> {
         sym.code = Some(code.to_string());
         sym.uom = u.map(|(i, _)| i);
         sym.value = value;
+        // a boolean where the operation takes booleans (Language.md 8.18, data declared in 𝔹)
+        if ptype == "PtTextIndicator" {
+            sym.elem = Elem::Bool;
+        }
         self.add_sym(name, sym);
     }
 
@@ -8293,11 +8297,12 @@ impl<'a> Lowerer<'a> {
         }
     }
 
-    /// Whether a value is a datum declared in 𝔹 (`let b ∈ 𝔹^A`): its elements 0 and 1 are numbers in arithmetic, as
-    /// the binary unknowns of a problem, and booleans where the operation takes booleans (Language.md 8.4, 8.18).
+    /// Whether a value is a datum declared in 𝔹 (`let b ∈ 𝔹`, `let b ∈ 𝔹^A`): its elements 0 and 1 are numbers in
+    /// arithmetic, as the binary unknowns of a problem, and booleans where the operation takes booleans (Language.md
+    /// 8.4, 8.18).
     fn is_declared_bool(&self, v: &Val) -> bool {
         match &v.opd {
-            Opd::Vector(t) | Opd::Matrix(t) | Opd::Tensor(t) => {
+            Opd::Param(t) | Opd::Vector(t) | Opd::Matrix(t) | Opd::Tensor(t) => {
                 self.d().syms.values().any(|s| s.trans.is_none() && &s.id == t && matches!(s.elem, Elem::Bool))
             }
             _ => false,

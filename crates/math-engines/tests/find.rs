@@ -155,3 +155,34 @@ model a ≔ A solved by NelderMead
     let err = answer("MmsmArgmin", argmin).unwrap_err();
     assert_eq!(err.code, Some("E013"), "{err}");
 }
+
+/// R032: `find` as the search of a counterexample on a constraint program. A false statement over a finite box gives a
+/// witness that the test checks by itself; a true one gives `Unsatisfiable`, which the test justifies by going
+/// through every point of the box.
+#[test]
+fn a_counterexample_is_a_witness_checked_apart_or_its_absence_is_proved() {
+    // "x y ≤ x + y + 5 on 0 … 6" is false: a witness of x y ≥ x + y + 6
+    let false_one = "definition C : LinearProgram, Optimisation
+  find x, y ∈ ℤ, 0 ≤ x ≤ 6, 0 ≤ y ≤ 6 such that
+    x y ≥ x + y + 6
+
+model c ≔ C solved by ConstraintProgramming
+";
+    let out = answer("MmsmPumpkin", false_one).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Satisfiable"));
+    let (x, y) = (one(&out, "x"), one(&out, "y"));
+    assert!((0.0..=6.0).contains(&x) && (0.0..=6.0).contains(&y) && x.fract() == 0.0 && y.fract() == 0.0, "{x} {y}");
+    assert!(x * y >= x + y + 6.0, "the witness ({x}, {y}) is not a counterexample");
+    // "x y ≥ x + y − 1 on 1 … 6" is true, (x − 1)(y − 1) ≥ 0: no point of x y ≤ x + y − 2
+    let true_one = "definition T : LinearProgram, Optimisation
+  find x, y ∈ ℤ, 1 ≤ x ≤ 6, 1 ≤ y ≤ 6 such that
+    x y ≤ x + y − 2
+
+model t ≔ T solved by ConstraintProgramming
+";
+    let out = answer("MmsmPumpkin", true_one).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Unsatisfiable"));
+    assert!(out.tensors.is_empty());
+    let any = (1..=6).flat_map(|x| (1..=6).map(move |y| (x, y))).any(|(x, y)| x * y <= x + y - 2);
+    assert!(!any, "the box has a point the solver did not find");
+}

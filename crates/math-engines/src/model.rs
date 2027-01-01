@@ -775,6 +775,10 @@ impl<'a> ModelView<'a> {
             // no members is the empty set, a binding (Language.md 8.18, B0.1); nothing given is E001
             let mut seen = HashSet::new();
             for m in members {
+                // a name is what a member is (Language.md 8.10): the empty string names nothing
+                if m.trim().is_empty() {
+                    return Err(MathError::coded("E006", text!("${set}: a member without a name", set = name), &sym.record));
+                }
                 if !seen.insert(m) {
                     return Err(MathError::coded(
                         "E006",

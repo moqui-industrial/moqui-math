@@ -204,3 +204,17 @@ feature("each service asks for its permission: a user with one of the two is ref
         edit.compare.includes("MATH_MODEL_RUN")
     }
 })
+
+feature("on the server a currency is a unit and a name without a Uom is M008 with its reason, as the files alone say (R011, R013)", {
+    when() {
+        login("john.doe")
+        const check = (unit) => (call(S + "check#Math", { text: "definition U : LinearAlgebra\n  let x ∈ ℝ " + unit + "\n" }).diagnostics || [])
+        return { usd: check("USD"), newton: check("N"), w: check("[w]"), kelvin: check("K"),
+            mixed: call(S + "check#Math", { text: "definition T : LinearAlgebra\n  let a ∈ ℝ [C],  b ∈ ℝ [K]\n  d ≔ a + b\n" }).diagnostics || [] }
+    },
+    then({ usd, newton, w, kelvin, mixed }) {
+        usd.length == 0 && w.length == 0 && kelvin.length == 0
+        newton.length == 1 && newton[0].code == "M008" && newton[0].message.includes("no Uom with abbreviation `N`")
+        mixed.length == 1 && mixed[0].code == "M008" && mixed[0].message.includes("`C` vs `K`")
+    }
+})

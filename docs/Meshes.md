@@ -53,7 +53,10 @@ bytes each, then the incidences of its k-cells at 24 bytes each (one element at 
 grows with the mesh is built over the limit; what a record read takes beyond those 24 bytes grows with the same count.
 
 `persist=true` writes the dense matrix as a new `Matrix` (`MATH_MODEL_EDIT`), symbol `∂_k` or `δ_{k−1}`; the mesh has no
-field that names it, so each call writes a new one.
+field that names it, so each call writes a new one. Its `description` says where it comes from, as the call's answer
+does: the mesh, the group when there is one, and the `meshKCellId` of its rows and of its columns in order. It is the
+matrix of the records when it was written: a cell changed afterwards changes the next call, never a `Matrix` written
+before, which keeps its id, its values and its description; a model that reads it reads that one (R025).
 
 ## Towards sparse `Matrix` records
 
