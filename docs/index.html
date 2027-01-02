@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Moqui Math: a declarative .math language, a mathematical model lifecycle data model, and a Rust numerical runtime with optional native engines.">
+  <meta name="theme-color" content="#101a22">
+  <title>Moqui Math — mathematical models, data, and runtime</title>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="Moqui Math home">
+      <span class="brand-mark">∑</span>
+      <span>moqui<span class="brand-light">-math</span></span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="#language">.math</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#data-model">Data model</a>
+      <a href="#comparison">Comparisons</a>
+      <a href="examples.html">Examples</a>
+      <a class="nav-cta" href="https://github.com/moqui-industrial/moqui-math">Source code ↗</a>
+    </nav>
+  </header>
+
+  <main id="home">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="pulse"></span> Language · data model · runtime</p>
+        <h1>Mathematics<br>as a <span>managed model.</span></h1>
+        <p class="hero-lead">Moqui Math describes formulations and scenarios in <code>.math</code>, translates them into an intermediate representation, and executes them with Rust numerical providers. The Moqui data model stores definitions, instances, data, and results with explicit relationships and provenance.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="examples.html">Browse all examples <span>↗</span></a>
+          <a class="button button-quiet" href="https://github.com/moqui-industrial/moqui-math/tree/mr-moqui/test/math">Browse real examples ↗</a>
+        </div>
+      </div>
+      <div class="hero-showcases" aria-label="GPT and PDE .math examples">
+        <article class="hero-code">
+          <div class="code-head"><span class="window-dots"><i></i><i></i><i></i></span><span>nanogpt.math</span><a class="code-tag" href="examples/view/test/math/nanogpt.html">GPT · LIBTORCH · EXCERPT ↗</a></div>
+          <pre><code><span class="syntax-keyword">definition</span> NanoGpt "nanoGPT Autoregressive Decoder-Only Model" :
+  DeepLearningModel, Inference
+  <span class="syntax-keyword">let</span> B = 2, T = 6, V = 24, D = 16, F = 64, H = 2
+  <span class="syntax-comment">% Full definition declares token embeddings and two decoder blocks.</span>
+  h⁽⁰⁾ ≔ W_te[ids] + W_pe[pos]
+  <span class="syntax-comment">% Each block applies masked multi-head attention and an MLP.</span>
+  logits ≔ LN(h⁽²⁾; γ_f, β_f) W_teᵀ
+<span class="syntax-keyword">model</span> nanogpt ≔ NanoGpt <span class="syntax-keyword">solved by</span> LibTorch</code></pre>
+          <div class="code-foot"><span><b></b> decoder-only transformer</span><span>causal attention · tied output head</span></div>
+        </article>
+        <article class="hero-code">
+          <div class="code-head"><span class="window-dots"><i></i><i></i><i></i></span><span>heated_rod.math</span><a class="code-tag" href="examples/view/test/math/heated_rod.html">PDE · FEM ↗</a></div>
+          <pre><code><span class="syntax-keyword">definition</span> HeatedRod "A rod with a source, held at zero at one end" : PDEs, Analysis
+  <span class="syntax-keyword">let</span> k ∈ ℝ, r ∈ ℕ
+  <span class="syntax-keyword">let</span> Ω = [0, 1], x ∈ Ω
+  <span class="syntax-keyword">let</span> 𝓣 = segments(Ω; cells = 2 r)
+  <span class="syntax-keyword">let</span> V = P₁(𝓣), u ∈ V
+  <span class="syntax-keyword">let</span> Γ = {x ∈ ∂Ω : x = 0}
+  ∫_Ω k ∇u·∇v = ∫_Ω v + ∫_{∂Ω} v  ∀ v ∈ V
+  u = 0 on Γ
+<span class="syntax-keyword">model</span> rod ≔ HeatedRod <span class="syntax-keyword">solved by</span> Fem
+  <span class="syntax-keyword">where</span> k = 2, r = 4</code></pre>
+          <div class="code-foot"><span><b></b> weak-form finite element model</span><span>heated rod · steady state</span></div>
+        </article>
+      </div>
+      <div class="hero-stats">
+        <div><strong>1</strong><span>formulation</span></div>
+        <div><strong>N</strong><span>instances and scenarios</span></div>
+        <div><strong>Rust</strong><span>numerical runtime</span></div>
+        <div><strong>Moqui</strong><span>persistence and lifecycle</span></div>
+      </div>
+    </section>
+
+    <section class="section intro-grid" id="about">
+      <div>
+        <p class="eyebrow">01 / OVERVIEW</p>
+        <h2>A model is more<br>than its result.</h2>
+      </div>
+      <div class="intro-body">
+        <p>A `.math` file makes domains, variables, equations, objectives, and constraints readable. A `model` block binds a formulation to scenario data and a solution method. The same definition can therefore describe multiple instances without duplicating the mathematics.</p>
+        <p>The component combines this language with a relational data model: source and definition, structured values, execution, solver status, and results can all have explicit identities and relationships. It is neither a replacement for a database nor a general-purpose framework; it connects mathematical descriptions, computation, and application management.</p>
+        <div class="note"><span class="note-icon">i</span><p><strong>About “MLM.”</strong> Here, “MLM” means <em>Mathematical Model Lifecycle Management</em>: governing and versioning mathematical models and, where applicable, ML models. It is not a machine-learning algorithm or a language model.</p></div>
+      </div>
+    </section>
+
+    <section class="section section-dark" id="language">
+      <div class="section-heading">
+        <div><p class="eyebrow">02 / LANGUAGE</p><h2><code>.math</code> formulations</h2></div>
+        <p>Declarative mathematical notation separates a reusable definition from instance data. The parser reports diagnostics with source locations; execution receives an explicit method and inputs.</p>
+      </div>
+      <div class="example-grid">
+        <article class="example-card">
+          <div class="card-top"><span class="file-label">AMPL_TRANSPORT.MATH</span><span class="pill">linear optimization</span></div>
+          <pre><code><span class="syntax-comment">% Esempio dal repository</span>
+<span class="syntax-keyword">definition</span> AmplTransport
+  <span class="syntax-string">"AMPL Transportation Problem"</span> :
+  LinearProgram, Optimisation
+
+  <span class="syntax-keyword">let</span> ORIG = {GARY, CLEV, PITT}
+  <span class="syntax-keyword">let</span> DEST = {FRA, DET, LAN, WIN, STL, FRE, LAF}
+  <span class="syntax-keyword">let</span> supply ∈ ℝ₊^ORIG
+  <span class="syntax-keyword">let</span> demand ∈ ℝ₊^DEST
+  <span class="syntax-keyword">let</span> cost ∈ ℝ₊^{ORIG×DEST}
+
+  <span class="syntax-op">min</span>_{x ∈ ℝ₊^{ORIG×DEST}}
+    Σ_{i∈ORIG} Σ_{j∈DEST} cost_{ij} x_{ij}
+  <span class="syntax-op">s.t.</span>
+    Σ_{j∈DEST} x_{ij} = supply_i  ∀ i ∈ ORIG
+    Σ_{i∈ORIG} x_{ij} = demand_j  ∀ j ∈ DEST
+
+<span class="syntax-keyword">model</span> ampl_transport ≔ AmplTransport
+  <span class="syntax-keyword">solved by</span> Simplex
+  <span class="syntax-keyword">where</span> supply = (1400, 2600, 2900),
+        demand = (900, 1200, 600, 400, 1700, 1100, 1000),
+        cost = [39 14 11 14 16 82 8;
+                27  9 12  9 26 95 17;
+                24 14 17 13 28 99 20]</code></pre>
+          <div class="card-bottom"><span>Expected objective value: <strong>196200</strong></span><a href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/test/math/ampl_transport.math">source and test ↗</a></div>
+        </article>
+        <article class="example-card example-explain">
+          <p class="eyebrow">HOW TO READ IT</p>
+          <h3>The “what” and the “with which data” are separate.</h3>
+          <div class="step"><span>1</span><p><strong>definition</strong><br>Declares sets, domains, objective structure, and constraints. Instance values are not fixed here.</p></div>
+          <div class="step"><span>2</span><p><strong>model</strong><br>Names a scenario, binds values with `where`, and selects a method (`Simplex`).</p></div>
+          <div class="step"><span>3</span><p><strong>run</strong><br>Moqui translates the model, selects an available provider, executes it, and can record status and results.</p></div>
+          <a class="text-link" href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/docs/Language.md">Language specification ↗</a>
+        </article>
+      </div>
+      <div class="example-strip">
+        <div><span class="mini-icon">∇</span><p><strong>Algebra and derivatives, too.</strong> The repository includes `.math` examples of gradients, Jacobians, Hessians, and directional products.</p></div>
+        <a href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/test/math/array_derivatives.math">See `array_derivatives.math` ↗</a>
+      </div>
+    </section>
+
+    <section class="section" id="architecture">
+      <div class="section-heading">
+        <div><p class="eyebrow">03 / ARCHITECTURE</p><h2>From source to result,<br>with clear boundaries.</h2></div>
+        <p>The implemented flow is a pipeline: the language produces IR; the runtime prepares a provider plan; Moqui handles integration and persistence.</p>
+      </div>
+      <div class="architecture">
+        <div class="arch-row">
+          <article class="arch-card arch-input"><span class="arch-num">01</span><span class="arch-icon">✎</span><h3>Model input</h3><p>A `.math` file, text, or a stored definition; parameters and scenario data.</p><span class="arch-meta">source + structured data</span></article>
+          <span class="connector" aria-hidden="true">→</span>
+          <article class="arch-card arch-compiler"><span class="arch-num">02</span><span class="arch-icon">λ</span><h3>Rust compilation</h3><p><code>math-lang</code> parses and lowers the source; validation and <code>math-ir</code> represent the model.</p><span class="arch-meta">diagnostics · IR · DAG</span></article>
+          <span class="connector" aria-hidden="true">→</span>
+          <article class="arch-card arch-provider"><span class="arch-num">03</span><span class="arch-icon">⚙</span><h3>Numerical provider</h3><p><code>math-engines</code> compiles a plan for the selected method and computes requested values.</p><span class="arch-meta">declared capabilities</span></article>
+          <span class="connector" aria-hidden="true">→</span>
+          <article class="arch-card arch-record"><span class="arch-num">04</span><span class="arch-icon">▤</span><h3>Services and records</h3><p>Moqui services return results and, when requested, record runs, data, and metrics.</p><span class="arch-meta">MathModelRun · MathModelData</span></article>
+        </div>
+        <div class="engine-band">
+          <div class="engine-band-label"><span class="engine-dot"></span><strong>MR-Moqui server process</strong><span>in-process Rust providers (enabled build features)</span></div>
+          <div class="engine-chips"><span>Reference</span><span>Faer</span><span>Clarabel</span><span>argmin</span><span>Pumpkin</span><span>diffsol</span><span>Candle</span><span>FEM / segnali / grafi / statistica</span></div>
+        </div>
+        <div class="worker-row">
+          <div class="worker-label"><span class="worker-icon">⇄</span><div><strong>Separate Rust worker · optional</strong><small>used only when installed/configured and offering the requested engine</small></div></div>
+          <div class="worker-copy"><span>Protocol and supervision</span><b>→</b><span>LibTorch · ONNX Runtime · HiGHS · SCIP</span><small>native C/C++ libraries behind Rust interfaces, outside the server binary</small></div>
+        </div>
+        <p class="diagram-caption">The worker is not required for every run: in-process execution uses Rust providers; worker engines are a separate, optional choice.</p>
+      </div>
+      <div class="architecture-foot">
+        <div><span class="bullet bullet-blue"></span><p><strong>The language is not the engine.</strong> The formulation declares the problem; method and configuration determine which provider can execute it.</p></div>
+        <div><span class="bullet bullet-orange"></span><p><strong>Python is not in the runtime path.</strong> Native workers use C/C++ libraries through Rust crates; Python scripts in the repository are verification and maintenance tools, not the execution runtime.</p></div>
+      </div>
+      <p class="source-line">Code references: <code>crates/math-lang</code>, <code>crates/math-ir</code>, <code>crates/math-engines</code>, <code>src/services.rs</code>, <code>src/worker_supervisor.rs</code>, <code>worker/</code>.</p>
+    </section>
+
+    <section class="section section-soft" id="data-model">
+      <div class="section-heading">
+        <div><p class="eyebrow">04 / DATA MODEL — MLM</p><h2>Mathematics enters<br>the lifecycle.</h2></div>
+        <p>The data model provides identity, relationships, and provenance. It does more than store source text: it connects a reusable definition to its scenarios and the runs that produced their results.</p>
+      </div>
+      <div class="lifecycle">
+        <article class="life-card"><span class="life-index">A</span><div class="life-icon">◇</div><h3>MathModelDef</h3><p>Reusable abstract definition, classifications, source content, versioning, and release status.</p><span class="life-entity">governed formulation</span></article>
+        <span class="life-arrow" aria-hidden="true">→</span>
+        <article class="life-card"><span class="life-index">B</span><div class="life-icon">◈</div><h3>MathModel</h3><p>Concrete instance linking the definition to a scenario, method, optional graph or mesh, and instance data.</p><span class="life-entity">executable scenario</span></article>
+        <span class="life-arrow" aria-hidden="true">→</span>
+        <article class="life-card"><span class="life-index">C</span><div class="life-icon">▶</div><h3>MathModelRun</h3><p>Execution record with timings, parameters, results, messages, errors, and solver status; may belong to a composite run.</p><span class="life-entity">execution with provenance</span></article>
+      </div>
+      <div class="data-detail-grid">
+        <article class="data-detail">
+          <span class="detail-symbol">↳</span><div><h3>MathModelData: typed, linked data</h3><p>Each record belongs to either a definition <em>or</em> a model instance. It can reference a parameter, vector, matrix, tensor, transformation, sampled function, graph element, or mesh; generated results can reference the run that produced them.</p></div>
+        </article>
+        <article class="data-detail">
+          <span class="detail-symbol">◷</span><div><h3>Runs, events, and measurements</h3><p><code>MathModelEvent</code> records events and checkpoints; <code>MathModelPerf</code> collects timings, iterations, and available training metrics and samples. Not every engine populates every metric.</p></div>
+        </article>
+      </div>
+      <div class="ml-callout">
+        <div class="ml-badge">ML<br><span>+</span><br>MODEL</div>
+        <div><p class="eyebrow">ML IN THE SAME DATA MODEL</p><h3>The data model classifies ML/DL models without conflating artifacts, orchestration, and computation.</h3><p>Entities include ML/DL/Transformer types, hyperparameter records, and run/metric records. The current implementation offers training and inference through providers, including Candle and, when configured, LibTorch in the worker. This does not mean every ML pipeline is expressible in `.math` or that there is a single “ML pipeline” entity. Device integration and orchestration may involve separate Moqui components.</p></div>
+      </div>
+      <a class="text-link" href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/entity/MathEntities.xml">Explore the actual entities ↗</a>
+    </section>
+
+    <section class="section" id="comparison">
+      <div class="section-heading">
+        <div><p class="eyebrow">05 / HOW THEY FIT</p><h2><code>.math</code> and SQL,<br><code>.math</code> and Python.</h2></div>
+        <p>The useful question is not “which one wins”: these tools solve different problems and can coexist in the same system.</p>
+      </div>
+      <div class="compare-grid">
+        <article class="compare-card">
+          <div class="compare-title"><span class="compare-icon sql-icon">▦</span><div><p class="eyebrow">DATI RELAZIONALI</p><h3>.math ↔ SQL</h3></div></div>
+          <div class="compare-table">
+            <div class="compare-row"><span>SQL</span><p>Queries and updates rows, tables, and relationships; expresses constraints and aggregations over data.</p></div>
+            <div class="compare-row"><span>.math</span><p>Expresses mathematical domains, relations, objectives, and constraints for a problem to analyze or solve.</p></div>
+            <div class="compare-row compare-result"><span>Together</span><p>SQL and the database store data and results. Moqui records give definitions, instances, and outputs a persistent structure. A solver is not an SQL query, and `.math` does not replace SQL.</p></div>
+          </div>
+          <div class="compare-example"><code>SELECT / JOIN / GROUP BY</code><span>↔</span><code>min / max / s.t. / ∀</code></div>
+        </article>
+        <article class="compare-card">
+          <div class="compare-title"><span class="compare-icon py-icon">Py</span><div><p class="eyebrow">CALCOLO E SCRIPTING</p><h3>.math ↔ Python</h3></div></div>
+          <div class="compare-table">
+            <div class="compare-row"><span>Python</span><p>A flexible, imperative general-purpose language with a broad ecosystem for data science, automation, and prototyping.</p></div>
+            <div class="compare-row"><span>.math</span><p>A declarative DSL focused on mathematical structure; makes the problem and the link between formulation and scenario explicit.</p></div>
+            <div class="compare-row compare-result"><span>Together</span><p>Python remains useful for general-purpose processing and unsupported libraries. This component's runtime is Rust; its worker can invoke native backends without requiring Python at runtime.</p></div>
+          </div>
+          <div class="compare-example"><code>scipy.optimize / NumPy</code><span>↔</span><code>Faer / Clarabel / Candle / …</code></div>
+        </article>
+      </div>
+      <div class="truth-note"><span>!</span><p><strong>Accuracy over marketing:</strong> engines differ in their supported operations and capabilities. An unavailable method or unsupported operation produces an error, not a silent fallback to an arbitrary engine. Cargo features and configuration determine what is actually available in a build.</p></div>
+    </section>
+
+    <section class="section section-dark next-steps">
+      <p class="eyebrow">06 / GO DEEPER</p>
+      <h2>From repository to practical use.</h2>
+      <p>Specifications, verifiable examples, and provider documentation are available in the repository.</p>
+      <div class="resource-grid">
+        <a href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/docs/Usage.md"><span>01</span><strong>Using Moqui services</strong><small>runs, inputs, outputs, permissions</small><b>↗</b></a>
+        <a href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/docs/Providers.md"><span>02</span><strong>Providers and capabilities</strong><small>methods, features, and backends</small><b>↗</b></a>
+        <a href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/docs/Worker.md"><span>03</span><strong>Isolated native worker</strong><small>LibTorch, ONNX, and protocol</small><b>↗</b></a>
+        <a href="https://github.com/moqui-industrial/moqui-math/tree/mr-moqui/test/math"><span>04</span><strong>`.math` corpus</strong><small>optimization, algebra, ODEs</small><b>↗</b></a>
+      </div>
+      <div class="final-link"><span>The source code is the most concrete specification.</span><a href="https://github.com/moqui-industrial/moqui-math">moqui-industrial / moqui-math ↗</a></div>
+    </section>
+  </main>
+  <footer><a class="brand" href="#home"><span class="brand-mark">∑</span><span>moqui<span class="brand-light">-math</span></span></a><span>Moqui data model · MR-Moqui Rust runtime · CC0-1.0</span><a href="#home">Back to top ↑</a></footer>
+</body>
+</html>

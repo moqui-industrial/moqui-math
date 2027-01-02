@@ -4,6 +4,8 @@
 
 [Architecture, with two reactors from the equations to the records](docs/Architecture.md) · [Release M1–M8](docs/Release.md) · [Definition ownership, sampled curves and upgrade instructions](docs/DefinitionOwnership.md) · [PCA example](test/math/pca.math)
 
+[Project website](https://moqui-industrial.github.io/moqui-math/) · [All `.math` examples](https://moqui-industrial.github.io/moqui-math/examples.html)
+
 **PLM for mathematical models: the model is the product, with a lifecycle, a change history, and proof.**
 
 When AI reshapes a model on the fly — a network topology, a simulation's mesh, a

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Browse all published Moqui Math .math examples, test fixtures, and expected-error cases.">
+  <meta name="theme-color" content="#101a22">
+  <title>`.math` Examples — Moqui Math</title>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="Moqui Math home">
+      <span class="brand-mark">∑</span>
+      <span>moqui<span class="brand-light">-math</span></span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="index.html#language">.math</a>
+      <a href="index.html#architecture">Architecture</a>
+      <a href="index.html#data-model">Data model</a>
+      <a href="examples.html" aria-current="page">Examples</a>
+      <a class="nav-cta" href="https://github.com/moqui-industrial/moqui-math">Source code ↗</a>
+    </nav>
+  </header>
+  <main id="home">
+    <section class="examples-hero">
+      <p class="eyebrow"><span class="pulse"></span> REPOSITORY EXAMPLES</p>
+      <h1>Every <code>.math</code><br><span>example, in one place.</span></h1>
+      <p>Browse and preview every `.math` file shipped with the repository: runnable models, test fixtures, transformer compositions, and deliberately invalid inputs used to verify diagnostics.</p>
+      <div class="examples-count"><strong>{{EXAMPLE_COUNT}}</strong><span>published source files</span><span class="count-divider"></span><span>Each file has a browser preview and a downloadable source.</span></div>
+    </section>
+    <section class="examples-browser">
+      <div class="examples-tools">
+        <div><p class="eyebrow">COMPLETE SOURCE CATALOG</p><h2>Browse the collection</h2></div>
+        <label class="example-search"><span aria-hidden="true">⌕</span><input id="example-search" type="search" placeholder="Filter by name or path…" aria-label="Filter examples by name or path"></label>
+      </div>
+      <p class="examples-note"><strong>About expected errors:</strong> entries under <code>test/math/errors/</code> are intentionally invalid examples used by tests to check parser and validation diagnostics; they are not runnable models.</p>
+      <div id="example-groups">
+{{EXAMPLE_SECTIONS}}
+      </div>
+      <p id="no-examples" class="no-examples" hidden>No examples match that filter.</p>
+    </section>
+    <section class="examples-cta">
+      <p>Want to see the architecture and how `.math` fits with SQL and Python?</p>
+      <a class="button button-primary" href="index.html">Read the project overview ↗</a>
+    </section>
+  </main>
+  <footer><a class="brand" href="index.html"><span class="brand-mark">∑</span><span>moqui<span class="brand-light">-math</span></span></a><span>Moqui data model · MR-Moqui Rust runtime · CC0-1.0</span><a href="#home">Back to top ↑</a></footer>
+  <script>
+    const search = document.querySelector("#example-search");
+    const groups = [...document.querySelectorAll(".example-group")];
+    const empty = document.querySelector("#no-examples");
+    search.addEventListener("input", () => {
+      const query = search.value.trim().toLowerCase();
+      let visible = 0;
+      for (const group of groups) {
+        let groupVisible = 0;
+        for (const row of group.querySelectorAll(".example-entry")) {
+          const matches = row.dataset.search.includes(query);
+          row.hidden = !matches;
+          if (matches) groupVisible++;
+        }
+        group.hidden = groupVisible === 0;
+        visible += groupVisible;
+      }
+      empty.hidden = visible !== 0;
+    });
+  </script>
+</body>
+</html>

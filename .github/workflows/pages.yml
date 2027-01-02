@@ -1,0 +1,43 @@
+name: Publish project site
+
+on:
+  push:
+    branches: [mr-moqui]
+    paths:
+      - "docs/index.html"
+      - "docs/examples.html"
+      - "docs/site.css"
+      - "scripts/build_site.py"
+      - "test/math/**"
+      - "test/fixtures/**"
+      - "crates/math-engines/tests/fixtures/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Build site and example catalog
+        run: python3 scripts/build_site.py --output build/site
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
