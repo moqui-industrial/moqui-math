@@ -32,6 +32,8 @@ jobs:
     steps:
       - name: Configure Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: Build site and example catalog
         run: python3 scripts/build_site.py --output build/site
       - name: Upload site artifact
