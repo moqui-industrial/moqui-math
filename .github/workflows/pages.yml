@@ -7,6 +7,8 @@ on:
       - "docs/index.html"
       - "docs/examples.html"
       - "docs/site.css"
+      - "docs/syntax.html"
+      - "docs/guide.js"
       - "scripts/build_site.py"
       - "test/math/**"
       - "test/fixtures/**"

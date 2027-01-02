@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Language syntax · Moqui Math</title>
+<meta name="description" content="Write .math models, bind real data, and inspect results. Learn from worked examples, syntax notes, model architecture and the dimensional analytics roadmap.">
+<link rel="stylesheet" href="site.css">
+<script defer src="guide.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+<a class="brand" href="index.html"><span class="brand-mark">∑</span>moqui-math</a>
+<nav aria-label="Main"><a href="index.html">Overview</a><a href="syntax.html" aria-current="page">Syntax</a><a href="examples.html">Examples</a><a href="index.html#architecture">Architecture</a><a href="index.html#analytics">Roadmap</a></nav>
+<a class="git" href="https://github.com/moqui-industrial/moqui-math">GitHub ↗</a></header>
+<main id="main"><div class="book"><aside><small>On this page</small><input type="search" aria-label="Search this page" placeholder="Search…   /"><p role="status" id="matches"></p><nav aria-label="Chapters"><a href="#first">01 &nbsp; Your first model</a><a href="#notation">02 &nbsp; Symbols and keyboard input</a><a href="#bindings">03 &nbsp; Declarations and equations</a><a href="#axes">04 &nbsp; Arrays and named axes</a><a href="#sets">05 &nbsp; Finite sets and quantifiers</a><a href="#relations">06 &nbsp; Boolean relations</a><a href="#solve">07 &nbsp; Feasibility and optimization</a><a href="#stats">08 &nbsp; Statistics and PCA</a><a href="#diff">09 &nbsp; Derivatives</a><a href="#fem">10 &nbsp; Finite elements</a><a href="#composition">11 &nbsp; Components and arrows</a><a href="#decoder">12 &nbsp; A GPT decoder</a><a href="#services">13 &nbsp; Persistence and diagnostics</a></nav></aside><article><p class="eyebrow">Language guide</p><h1>Syntax</h1><section class="chapter" id="first"><h2>Your first model</h2><p>Start with a matrix product. The file names a calculation and a scenario. It leaves one input, A, for the caller.</p><div class="snippet"><div class="caption">.math</div><pre><code>definition MatrixAlgebra &quot;Matrix algebra transformations&quot; : LinearAlgebra, Inference
+
+  let A ∈ ℝ^{2×3}                 % input, supplied at execution time
+  let B = [  7  8
+             9 10
+            11 12 ]
+  C ≔ A B
+
+model matrix_product ≔ MatrixAlgebra</code></pre></div>
+<p>Read <code>A ∈ ℝ^{2×3}</code> as “A is a real matrix with two rows and three columns.” The percent sign starts a comment. Indent the body of the definition. A new top-level line starts the model.</p>
+<h3>Run it in MR Moqui</h3><p>In a running MR Moqui installation with moqui-math and its example files, use this JavaScript in a service with the execution context <code>ec</code> and permission to run models.</p><div class="snippet"><div class="caption">JavaScript · MR Moqui</div><pre><code>const r = ec.service.sync()
+    .name(&quot;moqui.math.MathServices.run#MathModel&quot;)
+    .parameters({
+        location: &quot;component://moqui-math/test/math/matrix_product.math&quot;,
+        inputs: { A: [[1, 2, 3], [4, 5, 6]] },
+        outputs: [&quot;C&quot;]
+    }).call()
+r.results.C  // [[58, 64], [139, 154]]</code></pre></div>
+<p>Check the bottom right cell by hand. Row (4, 5, 6) times column (8, 10, 12) gives 32 + 50 + 72 = 154. Try replacing the first row of A with zeros. Only the first row of C should change.</p><a href="examples/view/test/math/matrix_product.html">matrix_product.math →</a></section><section class="chapter" id="notation"><h2>Symbols and keyboard input</h2><p>Use Unicode or the keyboard forms below. For instance, <code>let x in R</code> and <code>let x ∈ ℝ</code> declare the same real scalar.</p><div class="table-wrap"><table><tr><th>Symbol</th><th>Keyboard</th><th>Meaning</th></tr><tr><td>≔</td><td>:=</td><td>Define a computed value</td></tr><tr><td>∈ · ∉</td><td>in · notin</td><td>Membership and non-membership</td></tr><tr><td>ℝ · ℤ · ℕ · 𝔹</td><td>Real · Int · Nat · Bool</td><td>Scalar domains</td></tr><tr><td>×</td><td>x</td><td>Shape separator</td></tr><tr><td>ᵀ · ⁻¹</td><td>^T · ^-1</td><td>Transpose and inverse</td></tr><tr><td>⊗, ⊙, ·</td><td>outer · hadamard · dot</td><td>Outer, elementwise and dot products</td></tr><tr><td>≤ · ≥ · ≠</td><td>&lt;= · &gt;= · !=</td><td>Comparisons</td></tr><tr><td>Σ · Π</td><td>sum · prod</td><td>Sum and product</td></tr><tr><td>∀</td><td>forall</td><td>For every member</td></tr><tr><td>∅</td><td>{}</td><td>Empty set</td></tr><tr><td>∪ · ∩ · ∖</td><td>union · inter · minus</td><td>Union, intersection and difference</td></tr><tr><td>∂f/∂x</td><td>partial(f, x)</td><td>Partial derivative</td></tr><tr><td>∘</td><td>o</td><td>Compose arrows</td></tr></table></div><p><a href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/editor/latex-symbols.json">Editor symbol list ↗</a></p></section><section class="chapter" id="bindings"><h2>Declarations and equations</h2><div class="table-wrap"><table><tr><th>Form</th><th>Role</th></tr><tr><td><code>let x ∈ ℝ</code></td><td>Declare a scalar.</td></tr><tr><td><code>let k = 2</code></td><td>Supply a default.</td></tr><tr><td><code>y ≔ k x</code></td><td>Compute y from k and x.</td></tr><tr><td><code>f(x) ≔ x²</code></td><td>Name a function.</td></tr><tr><td><code>where k = 4</code></td><td>Bind a value in the model.</td></tr><tr><td><code>y = k x</code></td><td>Impose an equality in a problem.</td></tr></table></div><p>Use assignments when the dependencies have a clear direction. If each unknown depends on the others, write a simultaneous problem with <a href="#solve">find</a>.</p></section><section class="chapter" id="axes"><h2>Arrays and named axes</h2><p>In ordinary mathematical indexing <code>x[1]</code> is the first entry. <code>H[1:2, 1:2]</code> selects a two-by-two block. Separate matrix columns with spaces and rows with semicolons or newlines.</p>
+<p>A named axis carries more information than its length. The two models below permute the shared axis J and reorder both operands accordingly. Compare the first column of B with the first row of A.</p><div class="snippet"><div class="caption">.math</div><pre><code>definition NamedAxes &quot;rows and columns named by the members of their sets&quot; : LinearAlgebra, Analysis
+  let I, J, K be ordered sets
+  let v ∈ ℝ^I
+  let A ∈ ℝ^{I×J}
+  let B ∈ ℝ^{J×K}
+  let t ∈ ℝ^{12}
+  let T ∈ ℝ^{I×J×K}
+  T ≔ reshape(t)
+  P ≔ A B
+
+model first_order ≔ NamedAxes solved by Direct
+  where I = (east, west), J = (pressure, temperature, flow), K = (low, high),
+        v = (1, 2), A = [1 2 3; 4 5 6], B = [10 0; 1 2; 0 1],
+        t = (0, 1, 10, 11, 20, 21, 100, 101, 110, 111, 120, 121)
+
+model second_order ≔ NamedAxes solved by Direct
+  where I = (east, west), J = (flow, pressure, temperature), K = (low, high),
+        v = (1, 2), A = [3 1 2; 6 4 5], B = [0 1; 10 0; 1 2],
+        t = (20, 21, 0, 1, 10, 11, 120, 121, 100, 101, 110, 111)</code></pre></div>
+<p>Both products are <code>[12 7; 45 16]</code>. Permuting only A changes the first row to (31, 4). The named domains constrain compatibility. They cannot detect mislabeled source values.</p><a href="examples/view/test/math/named_axes.html">named_axes.math →</a></section><section class="chapter" id="sets"><h2>Finite sets and quantifiers</h2><div class="snippet"><div class="caption">Definition body</div><pre><code>let A = {1, 2, 3, 4, 5, 6}
+P ≔ {x ∈ A | x mod 2 = 0}
+n ≔ |P|
+u ≔ ∃! x ∈ P: x &gt; 4</code></pre></div><p>P contains 2, 4 and 6. Its characteristic array over A is (false, true, false, true, false, true). The count n is 3 and u is true because only 6 exceeds 4.</p>
+<p><code>let J be a set</code> expects members later. <code>let J = ∅</code> fixes the membership now. Use <code>let</code> for fixed sets and <code>≔</code> for computed subsets. Combine compatible subsets with ∩, ∪ and ∖.</p><div class="table-wrap"><table><tr><th>Expression</th><th>Test</th><th>On ∅</th></tr><tr><td>∀ x ∈ J: P(x)</td><td>No counterexample</td><td>True</td></tr><tr><td>∃ x ∈ J: P(x)</td><td>At least one match</td><td>False</td></tr><tr><td>∃! x ∈ J: P(x)</td><td>Exactly one match</td><td>False</td></tr></table></div></section><section class="chapter" id="relations"><h2>Boolean relations</h2><div class="snippet"><div class="caption">Fragment · U, P and C are ordered sets</div><pre><code>let H ∈ 𝔹^{U×P}
+let Y ∈ 𝔹^{P×C}
+R ≔ H · Y</code></pre></div><p>Each output entry asks whether some product links a user to a category. With H = [1 1] and Y = [1 0; 1 0], R is [1 0]. A numeric product would give [2 0]. Choose the Boolean form when you need existence.</p><p><a href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/docs/RelationsForConsumers.md">Buffer and relation contract ↗</a></p></section><section class="chapter" id="solve"><h2>Feasibility and optimization</h2><div class="snippet"><div class="caption">Problem fragment</div><pre><code>find T, Q₁, Q₂ ∈ ℝ such that
+  Q₁ = 2 (100 − T)
+  Q₂ = 40 − T
+  Q₁ + Q₂ = 0</code></pre></div><p>The balance gives T = 80, Q₁ = 40 and Q₂ = −40. A feasible point need not be unique. Check the solver status before using any returned values.</p>
+<h3>Minimize transport cost</h3><p>Here the unknown is an entire shipping matrix. Each constraint family expands over a finite set. Total supply and total demand both equal 6,900.</p><div class="snippet"><div class="caption">.math</div><pre><code>% Source: Fourer, Gay, Kernighan — &quot;AMPL: A Modeling Language for Mathematical Programming&quot;, 2nd ed., Ch. 3 (transp.mod / transp.dat)
+% Published optimum (transp.dat, 3 origins, 7 destinations): total cost = 196200; checked with an independent LP solver.
+definition AmplTransport &quot;AMPL Transportation Problem&quot; : LinearProgram, Optimisation
+
+  let ORIG = {GARY, CLEV, PITT}
+  let DEST = {FRA, DET, LAN, WIN, STL, FRE, LAF}
+  let supply ∈ ℝ₊^ORIG,  demand ∈ ℝ₊^DEST,  cost ∈ ℝ₊^{ORIG×DEST}
+
+  min_{x ∈ ℝ₊^{ORIG×DEST}}  Σ_{i∈ORIG} Σ_{j∈DEST} cost_{ij} x_{ij}
+  s.t.
+    Supply:  Σ_{j∈DEST} x_{ij} = supply_i   ∀ i ∈ ORIG
+    Demand:  Σ_{i∈ORIG} x_{ij} = demand_j   ∀ j ∈ DEST
+
+model ampl_transport ≔ AmplTransport solved by Simplex
+  where supply = (1400, 2600, 2900),
+        demand = (900, 1200, 600, 400, 1700, 1100, 1000),
+        cost = [ 39 14 11 14 16 82 8
+                 27  9 12  9 26 95 17
+                 24 14 17 13 28 99 20 ]</code></pre></div><p>The minimum cost is 196,200.</p><a href="examples/view/test/math/ampl_transport.html">ampl_transport.math →</a></section><section class="chapter" id="stats"><h2>Statistics and PCA</h2><p>Subtract the column means while retaining the axis for broadcasting. Five observations give a sample covariance divisor of four. The largest eigenvalue comes last.</p><div class="snippet"><div class="caption">.math</div><pre><code>% Rows are observations. Eigenvalues ascend, so the last score column is PC1.
+definition SamplePca : LinearAlgebra, Analysis
+  let X ∈ ℝ^{5×2}
+  μ ≔ mean(X; dim = 1, keepdim = 1)
+  Z ≔ X − μ
+  C ≔ (Zᵀ Z) / 4
+  Λ V ≔ eigh(C)
+  s ≔ Z V
+
+model sample_pca ≔ SamplePca solved by Faer
+  where X = [2.5 2.4; 0.5 0.7; 2.2 2.9; 1.9 2.2; 3.1 3.0]</code></pre></div><a href="examples/view/test/math/pca.html">pca.math →</a></section><section class="chapter" id="diff"><h2>Derivatives</h2><p>At x = (3, 2), the gradient of x₁² x₂ is (12, 9). With v = (1, 0), the Jacobian-vector product is 12. Supply x, v and w to evaluate the full example.</p><div class="snippet"><div class="caption">.math</div><pre><code>% Derivatives with respect to an array (Language.md 8.11, M8). By hand, with f(x) = x₁² x₂ at x = (3, 2):
+% ∇f = (2 x₁ x₂, x₁²) = (12, 9), H = [2 x₂, 2 x₁; 2 x₁, 0] = [4, 6; 6, 0], J v = 12 v₁ + 9 v₂.
+definition ArrayDerivatives &quot;Gradient, Jacobian, Hessian and their products&quot; : LinearAlgebra, Analysis
+
+  let x, v ∈ ℝ^2
+  let w ∈ ℝ
+  f(x) ≔ x[1]² x[2]
+  g ≔ ∇f
+  p ≔ ∇f(v)
+  J ≔ jacobian(f, x)
+  H ≔ hessian(f, x)
+  a ≔ jvp(f, x, v)
+  b ≔ vjp(f, x, w)
+
+model array_derivatives ≔ ArrayDerivatives</code></pre></div><a href="examples/view/test/math/array_derivatives.html">array_derivatives.math →</a></section><section class="chapter" id="fem"><h2>Finite elements</h2><p>Read the mesh and function space before the integral. The boundary condition fixes the left end. The query samples the solution at the midpoint. The model uses eight cells.</p><div class="snippet"><div class="caption">.math</div><pre><code>definition HeatedRod &quot;A rod with a source, held at zero at one end&quot; : PDEs, Analysis
+  let k ∈ ℝ,  r ∈ ℕ
+  let Ω = [0, 1],  x ∈ Ω
+  let 𝓣 = segments(Ω; cells = 2 r)
+  let V = P₁(𝓣),  u ∈ V
+  let Γ = {x ∈ ∂Ω : x = 0}
+
+  ∫_Ω k ∇u·∇v = ∫_Ω v + ∫_{∂Ω} v   ∀ v ∈ V
+  u = 0 on Γ
+
+  c ≔ u(0.5)
+
+model rod ≔ HeatedRod solved by Fem
+  where k = 2, r = 4</code></pre></div><a href="examples/view/test/math/heated_rod.html">heated_rod.math →</a></section><section class="chapter" id="composition"><h2>Components and arrows</h2><div class="snippet"><div class="caption">Bindings · requires Conductor</div><pre><code>uses Conductor as c1, c2
+c1: G = 2, Ta = 100, Tb = T
+c2: G = 1, Ta = 40, Tb = T</code></pre></div><p>Each alias names an occurrence. Bind both to T and impose <code>c1.Q + c2.Q = 0</code> in the joint problem. The compiler expands the components into one calculation. A shared input can also be a neural network weight.</p><div class="snippet"><div class="caption">Residual connection</div><pre><code>R ≔ add ∘ (id × tanh) ∘ duplicate
+y ≔ R(x)</code></pre></div><p>Read from right to left. Duplicate x, keep the first copy and apply tanh to the second, then add. The result is x + tanh(x). Use <code>run#ConnectedMathModels</code> for a pipeline of separately executed models.</p></section><section class="chapter" id="decoder"><h2>A GPT decoder</h2><p>Look for the token and position lookups, the repeated block and the final transpose. The same embedding weights project the last hidden state back to vocabulary scores. Supply the learned arrays and token IDs separately.</p><div class="snippet"><div class="caption">.math</div><pre><code>definition NanoGpt &quot;nanoGPT Autoregressive Decoder-Only Model&quot; : DeepLearningModel, Inference
+
+  let B = 2,  T = 6,  V = 24,  D = 16,  F = 64,  H = 2
+  let L = (0, 1)                                    % ordered set of blocks
+
+  let ids, pos ∈ ℤ^{B×T},  W_te ∈ ℝ^{V×D},  W_pe ∈ ℝ^{T×D},  M ∈ ℝ^{T×T},  γ_f, β_f ∈ ℝ^D
+  let W_q⁽ˡ⁾, W_k⁽ˡ⁾, W_v⁽ˡ⁾, W_o⁽ˡ⁾ ∈ ℝ^{D×D},  W₁⁽ˡ⁾ ∈ ℝ^{F×D},  W₂⁽ˡ⁾ ∈ ℝ^{D×F},
+      b_q⁽ˡ⁾, b_k⁽ˡ⁾, b_v⁽ˡ⁾, b_o⁽ˡ⁾, b₂⁽ˡ⁾, γ₁⁽ˡ⁾, β₁⁽ˡ⁾, γ₂⁽ˡ⁾, β₂⁽ˡ⁾ ∈ ℝ^D,  b₁⁽ˡ⁾ ∈ ℝ^F     ∀ ℓ ∈ L
+
+  h⁽⁰⁾ ≔ W_te[ids] + W_pe[pos]
+
+  ∀ ℓ ∈ L:
+    a⁽ˡ⁾   ≔ MHA(LN(h⁽ˡ⁾; γ₁⁽ˡ⁾, β₁⁽ˡ⁾); W_q⁽ˡ⁾, b_q⁽ˡ⁾, W_k⁽ˡ⁾, b_k⁽ˡ⁾, W_v⁽ˡ⁾, b_v⁽ˡ⁾, W_o⁽ˡ⁾, b_o⁽ˡ⁾, mask = M, heads = H)
+    r⁽ˡ⁾   ≔ h⁽ˡ⁾ + a⁽ˡ⁾
+    h⁽ˡ⁺¹⁾ ≔ r⁽ˡ⁾ + GELU(LN(r⁽ˡ⁾; γ₂⁽ˡ⁾, β₂⁽ˡ⁾) (W₁⁽ˡ⁾)ᵀ + b₁⁽ˡ⁾) (W₂⁽ˡ⁾)ᵀ + b₂⁽ˡ⁾
+
+  logits ≔ LN(h⁽²⁾; γ_f, β_f) W_teᵀ                   % tied head
+
+model nanogpt ≔ NanoGpt solved by LibTorch
+  where pos = [0 1 2 3 4 5; 0 1 2 3 4 5]
+  where in &quot;models/decoders/gpt_small/&quot; verified by &quot;config.json&quot;:
+    ids ← &quot;input_ids.npy&quot;,  W_te ← &quot;wte.npy&quot;,  W_pe ← &quot;wpe.npy&quot;,  M ← &quot;causal_mask.npy&quot;,
+    γ_f ← &quot;lnf_w.npy&quot;,  β_f ← &quot;lnf_b.npy&quot;,
+    γ₁⁽ˡ⁾ ← &quot;b{ℓ}_ln1_w.npy&quot;,  β₁⁽ˡ⁾ ← &quot;b{ℓ}_ln1_b.npy&quot;,  γ₂⁽ˡ⁾ ← &quot;b{ℓ}_ln2_w.npy&quot;,  β₂⁽ˡ⁾ ← &quot;b{ℓ}_ln2_b.npy&quot;,
+    W_q⁽ˡ⁾ ← &quot;b{ℓ}_q_w.npy&quot;,  b_q⁽ˡ⁾ ← &quot;b{ℓ}_q_b.npy&quot;,  W_k⁽ˡ⁾ ← &quot;b{ℓ}_k_w.npy&quot;,  b_k⁽ˡ⁾ ← &quot;b{ℓ}_k_b.npy&quot;,
+    W_v⁽ˡ⁾ ← &quot;b{ℓ}_v_w.npy&quot;,  b_v⁽ˡ⁾ ← &quot;b{ℓ}_v_b.npy&quot;,  W_o⁽ˡ⁾ ← &quot;b{ℓ}_o_w.npy&quot;,  b_o⁽ˡ⁾ ← &quot;b{ℓ}_o_b.npy&quot;,
+    W₁⁽ˡ⁾  ← &quot;b{ℓ}_ff1_w.npy&quot;, b₁⁽ˡ⁾ ← &quot;b{ℓ}_ff1_b.npy&quot;, W₂⁽ˡ⁾  ← &quot;b{ℓ}_ff2_w.npy&quot;, b₂⁽ˡ⁾ ← &quot;b{ℓ}_ff2_b.npy&quot;     ∀ ℓ ∈ L</code></pre></div><a href="examples/view/test/math/nanogpt.html">nanogpt.math →</a></section><section class="chapter" id="services"><h2>Persistence and diagnostics</h2><p>Use the <code>moqui.math.MathServices</code> service group. A run requires <code>MATH_MODEL_RUN</code>. Editing stored definitions also requires <code>MATH_MODEL_EDIT</code>.</p><div class="table-wrap"><table><tr><th>Call</th><th>Effect</th></tr><tr><td>check#Math</td><td>Validate a source string or location.</td></tr><tr><td>load#Math with persist=true</td><td>Store the definition and model.</td></tr><tr><td>run#MathModel from text, persist=false</td><td>Return a temporary result.</td></tr><tr><td>run#MathModel with mathModelId</td><td>Record a run of the stored model.</td></tr></table></div><div class="snippet"><div class="caption">JavaScript · after loading matrix_product</div><pre><code>const next = ec.service.sync()
+    .name(&quot;moqui.math.MathServices.run#MathModel&quot;)
+    .parameters({ mathModelId: &quot;matrix_product&quot;,
+        inputs: { A: [[0, 0, 0], [4, 5, 6]] }, outputs: [&quot;C&quot;] })
+    .call()</code></pre></div><div class="table-wrap"><table><tr><th>Code</th><th>Check first</th></tr><tr><td>M004</td><td>Check shape, index sets and axis alignment.</td></tr><tr><td>M014</td><td>Look for a repeated declaration or member.</td></tr><tr><td>M048</td><td>Check that a set is finite and that data-dependent subsets use ≔.</td></tr><tr><td>E015</td><td>Look for missing values, including explicit zeros.</td></tr><tr><td>E031</td><td>Compare input provenance, member order and the model revision before reuse.</td></tr></table></div><p><a href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/docs/Usage.md">Service guide ↗</a> · <a href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/docs/Language.md">Full language specification ↗</a></p></section></article></div></main>
+<footer><span>∑ &nbsp; moqui-industrial &nbsp; / &nbsp; CC0-1.0</span><a href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/docs/Language.md">Language specification ↗</a><a href="#main">Back to top ↑</a></footer>
+</body></html>

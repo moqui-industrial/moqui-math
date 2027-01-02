@@ -84,7 +84,7 @@ def main() -> None:
         shutil.rmtree(output)
     output.mkdir(parents=True, exist_ok=True)
 
-    for name in ("index.html", "examples.html", "site.css"):
+    for name in ("index.html", "examples.html", "syntax.html", "guide.js", "site.css"):
         shutil.copy2(ROOT / "docs" / name, output / name)
 
     sources = sorted(
