@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/plan_diet.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form. Ids over 40 characters are shortened as ADR 0008 says (first 31 characters, "_",
+     8 hex of sha256 of the full id).
+
+     Indexed arrays are tensors whose axes reference the set's EnumerationType (T1.2). The element domain ℝ₊ of
+     a data array has no field on Tensor and is checked, not stored. A where value on an array is a new tensor
+     with parentTensorId = the declared one and every element (row-major linearIndex).
+     Index notation: Σ over two rank-1 operands is TtVectorDot, Σ_j a_ij x_j with j last is TtMatrixProduct,
+     a product of operands with the same indices is element-wise TtTensorMul, any other Σ is TtTensorSum with
+     ReductionDim; ∀ keeps the relation element-wise and adds no record.
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="PlanDiet" modelName="Diet Problem" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
+    <moqui.basic.EnumerationType enumTypeId="PlanDiet_NUTR" description="NUTR"/>
+    <moqui.basic.Enumeration enumId="PlanDiet_NUTR_A" enumTypeId="PlanDiet_NUTR" enumCode="A" description="A" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="PlanDiet_NUTR_B1" enumTypeId="PlanDiet_NUTR" enumCode="B1" description="B1" sequenceNum="2"/>
+    <moqui.basic.Enumeration enumId="PlanDiet_NUTR_B2" enumTypeId="PlanDiet_NUTR" enumCode="B2" description="B2" sequenceNum="3"/>
+    <moqui.basic.Enumeration enumId="PlanDiet_NUTR_C" enumTypeId="PlanDiet_NUTR" enumCode="C" description="C" sequenceNum="4"/>
+    <moqui.basic.EnumerationType enumTypeId="PlanDiet_FOOD" description="FOOD"/>
+    <moqui.basic.Enumeration enumId="PlanDiet_FOOD_BEEF" enumTypeId="PlanDiet_FOOD" enumCode="BEEF" description="BEEF" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="PlanDiet_FOOD_CHK" enumTypeId="PlanDiet_FOOD" enumCode="CHK" description="CHK" sequenceNum="2"/>
+    <moqui.basic.Enumeration enumId="PlanDiet_FOOD_FISH" enumTypeId="PlanDiet_FOOD" enumCode="FISH" description="FISH" sequenceNum="3"/>
+    <moqui.basic.Enumeration enumId="PlanDiet_FOOD_HAM" enumTypeId="PlanDiet_FOOD" enumCode="HAM" description="HAM" sequenceNum="4"/>
+    <moqui.basic.Enumeration enumId="PlanDiet_FOOD_MCH" enumTypeId="PlanDiet_FOOD" enumCode="MCH" description="MCH" sequenceNum="5"/>
+    <moqui.basic.Enumeration enumId="PlanDiet_FOOD_MTL" enumTypeId="PlanDiet_FOOD" enumCode="MTL" description="MTL" sequenceNum="6"/>
+    <moqui.basic.Enumeration enumId="PlanDiet_FOOD_SPG" enumTypeId="PlanDiet_FOOD" enumCode="SPG" description="SPG" sequenceNum="7"/>
+    <moqui.basic.Enumeration enumId="PlanDiet_FOOD_TUR" enumTypeId="PlanDiet_FOOD" enumCode="TUR" description="TUR" sequenceNum="8"/>
+
+    <!-- let cost, f_min, f_max ∈ ℝ₊^FOOD; n_min, n_max ∈ ℝ₊^NUTR; amt ∈ ℝ₊^{NUTR×FOOD} -->
+    <moqui.math.CoordinateSystem coordinateSystemId="PlanDiet_cost_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PlanDiet_cost"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanDiet_cost_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanDiet_FOOD"/>
+    <moqui.math.Tensor tensorId="PlanDiet_cost" symbol="cost" rank="1" shape="[8]" dataTypeEnumId="DtFloat64" coordinateSystemId="PlanDiet_cost_ix"/>
+    <moqui.math.TensorAxis tensorId="PlanDiet_cost" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="PlanDiet_f_min_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PlanDiet_f_min"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanDiet_f_min_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanDiet_FOOD"/>
+    <moqui.math.Tensor tensorId="PlanDiet_f_min" symbol="f_min" rank="1" shape="[8]" dataTypeEnumId="DtFloat64" coordinateSystemId="PlanDiet_f_min_ix"/>
+    <moqui.math.TensorAxis tensorId="PlanDiet_f_min" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="PlanDiet_f_max_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PlanDiet_f_max"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanDiet_f_max_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanDiet_FOOD"/>
+    <moqui.math.Tensor tensorId="PlanDiet_f_max" symbol="f_max" rank="1" shape="[8]" dataTypeEnumId="DtFloat64" coordinateSystemId="PlanDiet_f_max_ix"/>
+    <moqui.math.TensorAxis tensorId="PlanDiet_f_max" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="PlanDiet_n_min_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PlanDiet_n_min"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanDiet_n_min_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanDiet_NUTR"/>
+    <moqui.math.Tensor tensorId="PlanDiet_n_min" symbol="n_min" rank="1" shape="[4]" dataTypeEnumId="DtFloat64" coordinateSystemId="PlanDiet_n_min_ix"/>
+    <moqui.math.TensorAxis tensorId="PlanDiet_n_min" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="NUTR"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="PlanDiet_n_max_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PlanDiet_n_max"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanDiet_n_max_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanDiet_NUTR"/>
+    <moqui.math.Tensor tensorId="PlanDiet_n_max" symbol="n_max" rank="1" shape="[4]" dataTypeEnumId="DtFloat64" coordinateSystemId="PlanDiet_n_max_ix"/>
+    <moqui.math.TensorAxis tensorId="PlanDiet_n_max" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="NUTR"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="PlanDiet_amt_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PlanDiet_amt"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanDiet_amt_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanDiet_NUTR"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanDiet_amt_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanDiet_FOOD"/>
+    <moqui.math.Tensor tensorId="PlanDiet_amt" symbol="amt" rank="2" shape="[4,8]" dataTypeEnumId="DtFloat64" coordinateSystemId="PlanDiet_amt_ix"/>
+    <moqui.math.TensorAxis tensorId="PlanDiet_amt" axisIndex="0" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="NUTR"/>
+    <moqui.math.TensorAxis tensorId="PlanDiet_amt" axisIndex="1" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
+
+    <!-- min_{Buy ∈ ℝ^FOOD, f_min ≤ Buy ≤ f_max} -->
+    <moqui.math.CoordinateSystem coordinateSystemId="PlanDiet_Buy_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PlanDiet_Buy"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanDiet_Buy_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanDiet_FOOD"/>
+    <moqui.math.Tensor tensorId="PlanDiet_Buy" symbol="Buy" rank="1" shape="[8]" dataTypeEnumId="DtFloat64" coordinateSystemId="PlanDiet_Buy_ix"/>
+    <moqui.math.TensorAxis tensorId="PlanDiet_Buy" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
+    <moqui.math.Vector vectorId="PlanDiet_DecisionVars" name="Decision Variables" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="PlanDiet_DecisionVars_0" vectorId="PlanDiet_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="Buy"/>
+    <moqui.math.Matrix matrixId="PlanDiet_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular"/>
+    <moqui.math.MatrixComponent matrixComponentId="PlanDiet_VarBounds_0_0" matrixId="PlanDiet_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="−∞"/>
+    <moqui.math.MatrixComponent matrixComponentId="PlanDiet_VarBounds_1_0" matrixId="PlanDiet_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
+    <moqui.math.Transformation transformationId="PlanDiet_Buy_bounds" purposeEnumId="TpConstraint" transformationTypeEnumId="TtAnd"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_Buy_bounds" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanDiet_Buy_bounds_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_Buy_bounds" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanDiet_Buy_bounds_Op_1"/>
+    <moqui.math.Transformation transformationId="PlanDiet_Buy_bounds_Op_0" parentTransformationId="PlanDiet_Buy_bounds" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_Buy_bounds_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="PlanDiet_f_min"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_Buy_bounds_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="PlanDiet_Buy"/>
+    <moqui.math.Transformation transformationId="PlanDiet_Buy_bounds_Op_1" parentTransformationId="PlanDiet_Buy_bounds" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_Buy_bounds_Op_1" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="PlanDiet_Buy"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_Buy_bounds_Op_1" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="PlanDiet_f_max"/>
+    <!-- Σ_{j∈FOOD} cost_j Buy_j -->
+    <moqui.math.Transformation transformationId="PlanDiet_objective" transformationTypeEnumId="TtMinimize"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_objective" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="PlanDiet_objective_Op_0"/>
+    <moqui.math.Transformation transformationId="PlanDiet_objective_Op_0" parentTransformationId="PlanDiet_objective" transformationTypeEnumId="TtVectorDot"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_objective_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="PlanDiet_cost"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_objective_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="PlanDiet_Buy"/>
+    <!-- Diet_min: Σ_{j∈FOOD} amt_{ij} Buy_j ≥ n_min_i ∀ i ∈ NUTR -->
+    <moqui.math.Transformation transformationId="PlanDiet_Diet_min" symbol="Diet_min" purposeEnumId="TpConstraint" transformationTypeEnumId="TtGreaterEqual"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_Diet_min" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanDiet_Diet_min_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_Diet_min" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="PlanDiet_n_min"/>
+    <moqui.math.Transformation transformationId="PlanDiet_Diet_min_Op_0" parentTransformationId="PlanDiet_Diet_min" transformationTypeEnumId="TtMatrixProduct"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_Diet_min_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="PlanDiet_amt"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_Diet_min_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="PlanDiet_Buy"/>
+    <!-- Diet_max: Σ_{j∈FOOD} amt_{ij} Buy_j ≤ n_max_i ∀ i ∈ NUTR -->
+    <moqui.math.Transformation transformationId="PlanDiet_Diet_max" symbol="Diet_max" purposeEnumId="TpConstraint" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_Diet_max" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanDiet_Diet_max_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_Diet_max" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="PlanDiet_n_max"/>
+    <moqui.math.Transformation transformationId="PlanDiet_Diet_max_Op_0" parentTransformationId="PlanDiet_Diet_max" transformationTypeEnumId="TtMatrixProduct"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_Diet_max_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="PlanDiet_amt"/>
+    <moqui.math.TransformationOperand transformationId="PlanDiet_Diet_max_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="PlanDiet_Buy"/>
+
+    <!-- model plan_diet ≔ PlanDiet solved by Simplex, where … -->
+    <moqui.math.MathModel mathModelId="plan_diet" mathModelDefId="PlanDiet" solvingMethodEnumId="MmsmSimplex"/>
+    <!-- the model's sets (S3): fixed in the definition, the model's group selects all the members in their order;
+         the space ℝ^SET links each set to the model (MmdpIndexSet) -->
+    <moqui.basic.Enumeration enumId="plan_diet_NUTR" enumTypeId="EnumGroup" relatedEnumTypeId="PlanDiet_NUTR" description="NUTR of plan_diet"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_diet_NUTR" enumId="PlanDiet_NUTR_A" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_diet_NUTR" enumId="PlanDiet_NUTR_B1" sequenceNum="2"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_diet_NUTR" enumId="PlanDiet_NUTR_B2" sequenceNum="3"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_diet_NUTR" enumId="PlanDiet_NUTR_C" sequenceNum="4"/>
+    <moqui.math.Vector vectorId="plan_diet_NUTR" symbol="NUTR" dimension="4" vectorSpaceEnumId="plan_diet_NUTR"/>
+    <moqui.basic.Enumeration enumId="plan_diet_FOOD" enumTypeId="EnumGroup" relatedEnumTypeId="PlanDiet_FOOD" description="FOOD of plan_diet"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_diet_FOOD" enumId="PlanDiet_FOOD_BEEF" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_diet_FOOD" enumId="PlanDiet_FOOD_CHK" sequenceNum="2"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_diet_FOOD" enumId="PlanDiet_FOOD_FISH" sequenceNum="3"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_diet_FOOD" enumId="PlanDiet_FOOD_HAM" sequenceNum="4"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_diet_FOOD" enumId="PlanDiet_FOOD_MCH" sequenceNum="5"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_diet_FOOD" enumId="PlanDiet_FOOD_MTL" sequenceNum="6"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_diet_FOOD" enumId="PlanDiet_FOOD_SPG" sequenceNum="7"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_diet_FOOD" enumId="PlanDiet_FOOD_TUR" sequenceNum="8"/>
+    <moqui.math.Vector vectorId="plan_diet_FOOD" symbol="FOOD" dimension="8" vectorSpaceEnumId="plan_diet_FOOD"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="plan_diet_cost_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of plan_diet_cost"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="plan_diet_cost_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanDiet_FOOD" indexEnumGroupId="plan_diet_FOOD"/>
+    <moqui.math.Tensor tensorId="plan_diet_cost" parentTensorId="PlanDiet_cost" rank="1" shape="[8]" dataTypeEnumId="DtFloat64" coordinateSystemId="plan_diet_cost_ix"/>
+    <moqui.math.TensorAxis tensorId="plan_diet_cost" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_cost_0" tensorId="plan_diet_cost" elementTypeEnumId="TctDense" linearIndex="0" realValue="3.19"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_cost_1" tensorId="plan_diet_cost" elementTypeEnumId="TctDense" linearIndex="1" realValue="2.59"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_cost_2" tensorId="plan_diet_cost" elementTypeEnumId="TctDense" linearIndex="2" realValue="2.29"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_cost_3" tensorId="plan_diet_cost" elementTypeEnumId="TctDense" linearIndex="3" realValue="2.89"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_cost_4" tensorId="plan_diet_cost" elementTypeEnumId="TctDense" linearIndex="4" realValue="1.89"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_cost_5" tensorId="plan_diet_cost" elementTypeEnumId="TctDense" linearIndex="5" realValue="1.99"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_cost_6" tensorId="plan_diet_cost" elementTypeEnumId="TctDense" linearIndex="6" realValue="1.99"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_cost_7" tensorId="plan_diet_cost" elementTypeEnumId="TctDense" linearIndex="7" realValue="2.49"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="plan_diet_f_min_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of plan_diet_f_min"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="plan_diet_f_min_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanDiet_FOOD" indexEnumGroupId="plan_diet_FOOD"/>
+    <moqui.math.Tensor tensorId="plan_diet_f_min" parentTensorId="PlanDiet_f_min" rank="1" shape="[8]" dataTypeEnumId="DtFloat64" coordinateSystemId="plan_diet_f_min_ix"/>
+    <moqui.math.TensorAxis tensorId="plan_diet_f_min" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_min_0" tensorId="plan_diet_f_min" elementTypeEnumId="TctDense" linearIndex="0" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_min_1" tensorId="plan_diet_f_min" elementTypeEnumId="TctDense" linearIndex="1" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_min_2" tensorId="plan_diet_f_min" elementTypeEnumId="TctDense" linearIndex="2" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_min_3" tensorId="plan_diet_f_min" elementTypeEnumId="TctDense" linearIndex="3" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_min_4" tensorId="plan_diet_f_min" elementTypeEnumId="TctDense" linearIndex="4" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_min_5" tensorId="plan_diet_f_min" elementTypeEnumId="TctDense" linearIndex="5" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_min_6" tensorId="plan_diet_f_min" elementTypeEnumId="TctDense" linearIndex="6" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_min_7" tensorId="plan_diet_f_min" elementTypeEnumId="TctDense" linearIndex="7" realValue="0"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="plan_diet_f_max_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of plan_diet_f_max"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="plan_diet_f_max_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanDiet_FOOD" indexEnumGroupId="plan_diet_FOOD"/>
+    <moqui.math.Tensor tensorId="plan_diet_f_max" parentTensorId="PlanDiet_f_max" rank="1" shape="[8]" dataTypeEnumId="DtFloat64" coordinateSystemId="plan_diet_f_max_ix"/>
+    <moqui.math.TensorAxis tensorId="plan_diet_f_max" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_max_0" tensorId="plan_diet_f_max" elementTypeEnumId="TctDense" linearIndex="0" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_max_1" tensorId="plan_diet_f_max" elementTypeEnumId="TctDense" linearIndex="1" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_max_2" tensorId="plan_diet_f_max" elementTypeEnumId="TctDense" linearIndex="2" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_max_3" tensorId="plan_diet_f_max" elementTypeEnumId="TctDense" linearIndex="3" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_max_4" tensorId="plan_diet_f_max" elementTypeEnumId="TctDense" linearIndex="4" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_max_5" tensorId="plan_diet_f_max" elementTypeEnumId="TctDense" linearIndex="5" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_max_6" tensorId="plan_diet_f_max" elementTypeEnumId="TctDense" linearIndex="6" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_f_max_7" tensorId="plan_diet_f_max" elementTypeEnumId="TctDense" linearIndex="7" realValue="100"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="plan_diet_n_min_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of plan_diet_n_min"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="plan_diet_n_min_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanDiet_NUTR" indexEnumGroupId="plan_diet_NUTR"/>
+    <moqui.math.Tensor tensorId="plan_diet_n_min" parentTensorId="PlanDiet_n_min" rank="1" shape="[4]" dataTypeEnumId="DtFloat64" coordinateSystemId="plan_diet_n_min_ix"/>
+    <moqui.math.TensorAxis tensorId="plan_diet_n_min" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="NUTR"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_n_min_0" tensorId="plan_diet_n_min" elementTypeEnumId="TctDense" linearIndex="0" realValue="700"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_n_min_1" tensorId="plan_diet_n_min" elementTypeEnumId="TctDense" linearIndex="1" realValue="700"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_n_min_2" tensorId="plan_diet_n_min" elementTypeEnumId="TctDense" linearIndex="2" realValue="700"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_n_min_3" tensorId="plan_diet_n_min" elementTypeEnumId="TctDense" linearIndex="3" realValue="700"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="plan_diet_n_max_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of plan_diet_n_max"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="plan_diet_n_max_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanDiet_NUTR" indexEnumGroupId="plan_diet_NUTR"/>
+    <moqui.math.Tensor tensorId="plan_diet_n_max" parentTensorId="PlanDiet_n_max" rank="1" shape="[4]" dataTypeEnumId="DtFloat64" coordinateSystemId="plan_diet_n_max_ix"/>
+    <moqui.math.TensorAxis tensorId="plan_diet_n_max" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="NUTR"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_n_max_0" tensorId="plan_diet_n_max" elementTypeEnumId="TctDense" linearIndex="0" realValue="10000"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_n_max_1" tensorId="plan_diet_n_max" elementTypeEnumId="TctDense" linearIndex="1" realValue="10000"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_n_max_2" tensorId="plan_diet_n_max" elementTypeEnumId="TctDense" linearIndex="2" realValue="10000"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_n_max_3" tensorId="plan_diet_n_max" elementTypeEnumId="TctDense" linearIndex="3" realValue="10000"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="plan_diet_amt_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of plan_diet_amt"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="plan_diet_amt_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanDiet_NUTR" indexEnumGroupId="plan_diet_NUTR"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="plan_diet_amt_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanDiet_FOOD" indexEnumGroupId="plan_diet_FOOD"/>
+    <moqui.math.Tensor tensorId="plan_diet_amt" parentTensorId="PlanDiet_amt" rank="2" shape="[4,8]" dataTypeEnumId="DtFloat64" coordinateSystemId="plan_diet_amt_ix"/>
+    <moqui.math.TensorAxis tensorId="plan_diet_amt" axisIndex="0" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="NUTR"/>
+    <moqui.math.TensorAxis tensorId="plan_diet_amt" axisIndex="1" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_0" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="0" realValue="60"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_1" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="1" realValue="8"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_2" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="2" realValue="8"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_3" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="3" realValue="40"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_4" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="4" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_5" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="5" realValue="70"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_6" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="6" realValue="25"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_7" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="7" realValue="60"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_8" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="8" realValue="20"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_9" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="9" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_10" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="10" realValue="10"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_11" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="11" realValue="40"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_12" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="12" realValue="35"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_13" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="13" realValue="30"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_14" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="14" realValue="50"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_15" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="15" realValue="20"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_16" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="16" realValue="10"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_17" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="17" realValue="20"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_18" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="18" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_19" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="19" realValue="35"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_20" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="20" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_21" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="21" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_22" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="22" realValue="25"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_23" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="23" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_24" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="24" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_25" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="25" realValue="20"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_26" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="26" realValue="10"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_27" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="27" realValue="10"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_28" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="28" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_29" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="29" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_30" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="30" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="plan_diet_amt_31" tensorId="plan_diet_amt" elementTypeEnumId="TctDense" linearIndex="31" realValue="10"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="PlanDiet_DefData_1" mathModelDefId="PlanDiet" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PlanDiet_cost"/>
+    <moqui.math.MathModelData mathModelDataId="PlanDiet_DefData_2" mathModelDefId="PlanDiet" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PlanDiet_f_min"/>
+    <moqui.math.MathModelData mathModelDataId="PlanDiet_DefData_3" mathModelDefId="PlanDiet" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PlanDiet_f_max"/>
+    <moqui.math.MathModelData mathModelDataId="PlanDiet_DefData_4" mathModelDefId="PlanDiet" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PlanDiet_n_min"/>
+    <moqui.math.MathModelData mathModelDataId="PlanDiet_DefData_5" mathModelDefId="PlanDiet" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PlanDiet_n_max"/>
+    <moqui.math.MathModelData mathModelDataId="PlanDiet_DefData_6" mathModelDefId="PlanDiet" sequenceNum="6" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PlanDiet_amt"/>
+    <moqui.math.MathModelData mathModelDataId="PlanDiet_DefData_7" mathModelDefId="PlanDiet" sequenceNum="7" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="PlanDiet_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="PlanDiet_DefData_8" mathModelDefId="PlanDiet" sequenceNum="8" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="PlanDiet_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="PlanDiet_DefData_9" mathModelDefId="PlanDiet" sequenceNum="9" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpVarBounds" transformationId="PlanDiet_Buy_bounds"/>
+    <moqui.math.MathModelData mathModelDataId="PlanDiet_DefData_10" mathModelDefId="PlanDiet" sequenceNum="10" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="PlanDiet_objective"/>
+    <moqui.math.MathModelData mathModelDataId="PlanDiet_DefData_11" mathModelDefId="PlanDiet" sequenceNum="11" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="PlanDiet_Diet_min"/>
+    <moqui.math.MathModelData mathModelDataId="PlanDiet_DefData_12" mathModelDefId="PlanDiet" sequenceNum="12" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="PlanDiet_Diet_max"/>
+    <moqui.math.MathModelData mathModelDataId="PlanDiet_DefData_13" mathModelDefId="PlanDiet" sequenceNum="13" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="PlanDiet_NUTR"/>
+    <moqui.math.MathModelData mathModelDataId="PlanDiet_DefData_14" mathModelDefId="PlanDiet" sequenceNum="14" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="PlanDiet_FOOD"/>
+    <moqui.math.MathModelData mathModelDataId="plan_diet_Data_1" mathModelId="plan_diet" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="plan_diet_NUTR"/>
+    <moqui.math.MathModelData mathModelDataId="plan_diet_Data_2" mathModelId="plan_diet" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="plan_diet_FOOD"/>
+    <moqui.math.MathModelData mathModelDataId="plan_diet_Data_3" mathModelId="plan_diet" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plan_diet_cost"/>
+    <moqui.math.MathModelData mathModelDataId="plan_diet_Data_4" mathModelId="plan_diet" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plan_diet_f_min"/>
+    <moqui.math.MathModelData mathModelDataId="plan_diet_Data_5" mathModelId="plan_diet" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plan_diet_f_max"/>
+    <moqui.math.MathModelData mathModelDataId="plan_diet_Data_6" mathModelId="plan_diet" sequenceNum="6" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plan_diet_n_min"/>
+    <moqui.math.MathModelData mathModelDataId="plan_diet_Data_7" mathModelId="plan_diet" sequenceNum="7" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plan_diet_n_max"/>
+    <moqui.math.MathModelData mathModelDataId="plan_diet_Data_8" mathModelId="plan_diet" sequenceNum="8" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plan_diet_amt"/>
+</entity-facade-xml>

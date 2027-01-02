@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/plan_multmip1.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form. Ids over 40 characters are shortened as ADR 0008 says (first 31 characters, "_",
+     8 hex of sha256 of the full id).
+
+     Indexed arrays are tensors whose axes reference the set's EnumerationType (T1.2). The element domain ℝ₊ of
+     a data array has no field on Tensor and is checked, not stored. A where value on an array is a new tensor
+     with parentTensorId = the declared one and every element (row-major linearIndex).
+     Index notation: Σ over two rank-1 operands is TtVectorDot, Σ_j a_ij x_j with j last is TtMatrixProduct,
+     a product of operands with the same indices is element-wise TtTensorMul, any other Σ is TtTensorSum with
+     ReductionDim; ∀ keeps the relation element-wise and adds no record.
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="PlanMultMip1" modelName="Multi-commodity Fixed-Charge MILP" modelTypeEnumId="MmtMilp" usageContextEnumId="MmucOptimisation"/>
+    <moqui.basic.EnumerationType enumTypeId="PlanMultMip1_ORIG" description="ORIG"/>
+    <moqui.basic.Enumeration enumId="PlanMultMip1_ORIG_O1" enumTypeId="PlanMultMip1_ORIG" enumCode="O1" description="O1" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="PlanMultMip1_ORIG_O2" enumTypeId="PlanMultMip1_ORIG" enumCode="O2" description="O2" sequenceNum="2"/>
+    <moqui.basic.EnumerationType enumTypeId="PlanMultMip1_DEST" description="DEST"/>
+    <moqui.basic.Enumeration enumId="PlanMultMip1_DEST_D1" enumTypeId="PlanMultMip1_DEST" enumCode="D1" description="D1" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="PlanMultMip1_DEST_D2" enumTypeId="PlanMultMip1_DEST" enumCode="D2" description="D2" sequenceNum="2"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="PlanMultMip1_supply_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PlanMultMip1_supply"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanMultMip1_supply_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_ORIG"/>
+    <moqui.math.Tensor tensorId="PlanMultMip1_supply" symbol="supply" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="PlanMultMip1_supply_ix"/>
+    <moqui.math.TensorAxis tensorId="PlanMultMip1_supply" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="PlanMultMip1_demand_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PlanMultMip1_demand"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanMultMip1_demand_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_DEST"/>
+    <moqui.math.Tensor tensorId="PlanMultMip1_demand" symbol="demand" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="PlanMultMip1_demand_ix"/>
+    <moqui.math.TensorAxis tensorId="PlanMultMip1_demand" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="PlanMultMip1_vcost_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PlanMultMip1_vcost"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanMultMip1_vcost_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_ORIG"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanMultMip1_vcost_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_DEST"/>
+    <moqui.math.Tensor tensorId="PlanMultMip1_vcost" symbol="vcost" rank="2" shape="[2,2]" dataTypeEnumId="DtFloat64" coordinateSystemId="PlanMultMip1_vcost_ix"/>
+    <moqui.math.TensorAxis tensorId="PlanMultMip1_vcost" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="PlanMultMip1_vcost" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="PlanMultMip1_fcost_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PlanMultMip1_fcost"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanMultMip1_fcost_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_ORIG"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanMultMip1_fcost_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_DEST"/>
+    <moqui.math.Tensor tensorId="PlanMultMip1_fcost" symbol="fcost" rank="2" shape="[2,2]" dataTypeEnumId="DtFloat64" coordinateSystemId="PlanMultMip1_fcost_ix"/>
+    <moqui.math.TensorAxis tensorId="PlanMultMip1_fcost" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="PlanMultMip1_fcost" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="PlanMultMip1_limit_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PlanMultMip1_limit"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanMultMip1_limit_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_ORIG"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanMultMip1_limit_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_DEST"/>
+    <moqui.math.Tensor tensorId="PlanMultMip1_limit" symbol="limit" rank="2" shape="[2,2]" dataTypeEnumId="DtFloat64" coordinateSystemId="PlanMultMip1_limit_ix"/>
+    <moqui.math.TensorAxis tensorId="PlanMultMip1_limit" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="PlanMultMip1_limit" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
+
+    <!-- min_{Trans ∈ ℝ₊^{ORIG×DEST}, Use ∈ 𝔹^{ORIG×DEST}}: 𝔹 gives DtBool, bounds 0..1 and VdBinary -->
+    <moqui.math.CoordinateSystem coordinateSystemId="PlanMultMip1_Trans_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PlanMultMip1_Trans"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanMultMip1_Trans_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_ORIG"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanMultMip1_Trans_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_DEST"/>
+    <moqui.math.Tensor tensorId="PlanMultMip1_Trans" symbol="Trans" rank="2" shape="[2,2]" dataTypeEnumId="DtFloat64" coordinateSystemId="PlanMultMip1_Trans_ix"/>
+    <moqui.math.TensorAxis tensorId="PlanMultMip1_Trans" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="PlanMultMip1_Trans" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="PlanMultMip1_Use_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PlanMultMip1_Use"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanMultMip1_Use_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_ORIG"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PlanMultMip1_Use_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_DEST"/>
+    <moqui.math.Tensor tensorId="PlanMultMip1_Use" symbol="Use" rank="2" shape="[2,2]" dataTypeEnumId="DtBool" coordinateSystemId="PlanMultMip1_Use_ix"/>
+    <moqui.math.TensorAxis tensorId="PlanMultMip1_Use" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="PlanMultMip1_Use" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
+    <moqui.math.Vector vectorId="PlanMultMip1_DecisionVars" name="Decision Variables" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="PlanMultMip1_DecisionVars_0" vectorId="PlanMultMip1_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="Trans"/>
+    <moqui.math.VectorComponent vectorComponentId="PlanMultMip1_DecisionVars_1" vectorId="PlanMultMip1_DecisionVars" dimensionIndex="1" componentTypeEnumId="VctSymbolic" symbolicValue="Use"/>
+    <moqui.math.Matrix matrixId="PlanMultMip1_VarBounds" name="Variable Bounds" rows="2" cols="2" matrixTypeEnumId="MtRectangular"/>
+    <moqui.math.MatrixComponent matrixComponentId="PlanMultMip1_VarBounds_0_0" matrixId="PlanMultMip1_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="PlanMultMip1_VarBounds_0_1" matrixId="PlanMultMip1_VarBounds" rowIndex="0" colIndex="1" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="PlanMultMip1_VarBounds_1_0" matrixId="PlanMultMip1_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
+    <moqui.math.MatrixComponent matrixComponentId="PlanMultMip1_VarBounds_1_1" matrixId="PlanMultMip1_VarBounds" rowIndex="1" colIndex="1" componentTypeEnumId="MctCanonical" realValue="1"/>
+    <moqui.math.Vector vectorId="PlanMultMip1_VariableDomain" name="Variable Domain" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="PlanMultMip1_VariableDomain_0" vectorId="PlanMultMip1_VariableDomain" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="VdContinuous"/>
+    <moqui.math.VectorComponent vectorComponentId="PlanMultMip1_VariableDomain_1" vectorId="PlanMultMip1_VariableDomain" dimensionIndex="1" componentTypeEnumId="VctSymbolic" symbolicValue="VdBinary"/>
+    <!-- Σ_{i∈ORIG} Σ_{j∈DEST} (vcost_{ij} Trans_{ij} + fcost_{ij} Use_{ij}) -->
+    <moqui.math.Transformation transformationId="PlanMultMip1_objective" transformationTypeEnumId="TtMinimize"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_objective" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="PlanMultMip1_objective_Op_0"/>
+    <moqui.math.Transformation transformationId="PlanMultMip1_objective_Op_0" parentTransformationId="PlanMultMip1_objective" transformationTypeEnumId="TtTensorSum"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_objective_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="PlanMultMip1_objective_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="PlanMultMip1_objective_Op_0_Op_1" parameterDefId="ReductionDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_objective_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="PlanMultMip1_objective_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="PlanMultMip1_objective_Op_0_Op_0" parentTransformationId="PlanMultMip1_objective_Op_0" transformationTypeEnumId="TtTensorSum"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_objective_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="PlanMultMip1_objective_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="PlanMultMip1_objective_Op_0_Op_0_Op_1" parameterDefId="ReductionDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_objective_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="PlanMultMip1_objective_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="PlanMultMip1_objective_Op_0_Op_0_Op_0" parentTransformationId="PlanMultMip1_objective_Op_0_Op_0" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_objective_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanMultMip1_objective_Op_0_Op__fd1471a8"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_objective_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanMultMip1_objective_Op_0_Op__54c0985e"/>
+    <moqui.math.Transformation transformationId="PlanMultMip1_objective_Op_0_Op__fd1471a8" parentTransformationId="PlanMultMip1_objective_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_objective_Op_0_Op__fd1471a8" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="PlanMultMip1_vcost"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_objective_Op_0_Op__fd1471a8" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="PlanMultMip1_Trans"/>
+    <moqui.math.Transformation transformationId="PlanMultMip1_objective_Op_0_Op__54c0985e" parentTransformationId="PlanMultMip1_objective_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_objective_Op_0_Op__54c0985e" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="PlanMultMip1_fcost"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_objective_Op_0_Op__54c0985e" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="PlanMultMip1_Use"/>
+    <moqui.math.Transformation transformationId="PlanMultMip1_Supply" symbol="Supply" purposeEnumId="TpConstraint" transformationTypeEnumId="TtEquality"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_Supply" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanMultMip1_Supply_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_Supply" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="PlanMultMip1_supply"/>
+    <moqui.math.Transformation transformationId="PlanMultMip1_Supply_Op_0" parentTransformationId="PlanMultMip1_Supply" transformationTypeEnumId="TtTensorSum"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_Supply_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="PlanMultMip1_Trans"/>
+    <moqui.math.Parameter parameterId="PlanMultMip1_Supply_Op_0_Op_1" parameterDefId="ReductionDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_Supply_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="PlanMultMip1_Supply_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="PlanMultMip1_Demand" symbol="Demand" purposeEnumId="TpConstraint" transformationTypeEnumId="TtEquality"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_Demand" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanMultMip1_Demand_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_Demand" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="PlanMultMip1_demand"/>
+    <moqui.math.Transformation transformationId="PlanMultMip1_Demand_Op_0" parentTransformationId="PlanMultMip1_Demand" transformationTypeEnumId="TtTensorSum"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_Demand_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="PlanMultMip1_Trans"/>
+    <moqui.math.Parameter parameterId="PlanMultMip1_Demand_Op_0_Op_1" parameterDefId="ReductionDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_Demand_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="PlanMultMip1_Demand_Op_0_Op_1"/>
+    <!-- Cap: Trans_{ij} ≤ limit_{ij} Use_{ij} ∀ i ∈ ORIG, j ∈ DEST (element-wise over both axes: one relation, no record per element) -->
+    <moqui.math.Transformation transformationId="PlanMultMip1_Cap" symbol="Cap" purposeEnumId="TpConstraint" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_Cap" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="PlanMultMip1_Trans"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_Cap" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanMultMip1_Cap_Op_1"/>
+    <moqui.math.Transformation transformationId="PlanMultMip1_Cap_Op_1" parentTransformationId="PlanMultMip1_Cap" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_Cap_Op_1" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="PlanMultMip1_limit"/>
+    <moqui.math.TransformationOperand transformationId="PlanMultMip1_Cap_Op_1" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="PlanMultMip1_Use"/>
+    <moqui.math.MathModel mathModelId="plan_multmip1" mathModelDefId="PlanMultMip1" solvingMethodEnumId="MmsmBranchAndBound"/>
+    <!-- the model's sets (S3): fixed in the definition, the model's group selects all the members in their order;
+         the space ℝ^SET links each set to the model (MmdpIndexSet) -->
+    <moqui.basic.Enumeration enumId="plan_multmip1_ORIG" enumTypeId="EnumGroup" relatedEnumTypeId="PlanMultMip1_ORIG" description="ORIG of plan_multmip1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_multmip1_ORIG" enumId="PlanMultMip1_ORIG_O1" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_multmip1_ORIG" enumId="PlanMultMip1_ORIG_O2" sequenceNum="2"/>
+    <moqui.math.Vector vectorId="plan_multmip1_ORIG" symbol="ORIG" dimension="2" vectorSpaceEnumId="plan_multmip1_ORIG"/>
+    <moqui.basic.Enumeration enumId="plan_multmip1_DEST" enumTypeId="EnumGroup" relatedEnumTypeId="PlanMultMip1_DEST" description="DEST of plan_multmip1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_multmip1_DEST" enumId="PlanMultMip1_DEST_D1" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plan_multmip1_DEST" enumId="PlanMultMip1_DEST_D2" sequenceNum="2"/>
+    <moqui.math.Vector vectorId="plan_multmip1_DEST" symbol="DEST" dimension="2" vectorSpaceEnumId="plan_multmip1_DEST"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="plan_multmip1_supply_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of plan_multmip1_supply"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="plan_multmip1_supply_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_ORIG" indexEnumGroupId="plan_multmip1_ORIG"/>
+    <moqui.math.Tensor tensorId="plan_multmip1_supply" parentTensorId="PlanMultMip1_supply" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="plan_multmip1_supply_ix"/>
+    <moqui.math.TensorAxis tensorId="plan_multmip1_supply" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_supply_0" tensorId="plan_multmip1_supply" elementTypeEnumId="TctDense" linearIndex="0" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_supply_1" tensorId="plan_multmip1_supply" elementTypeEnumId="TctDense" linearIndex="1" realValue="4"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="plan_multmip1_demand_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of plan_multmip1_demand"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="plan_multmip1_demand_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_DEST" indexEnumGroupId="plan_multmip1_DEST"/>
+    <moqui.math.Tensor tensorId="plan_multmip1_demand" parentTensorId="PlanMultMip1_demand" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="plan_multmip1_demand_ix"/>
+    <moqui.math.TensorAxis tensorId="plan_multmip1_demand" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_demand_0" tensorId="plan_multmip1_demand" elementTypeEnumId="TctDense" linearIndex="0" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_demand_1" tensorId="plan_multmip1_demand" elementTypeEnumId="TctDense" linearIndex="1" realValue="4"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="plan_multmip1_vcost_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of plan_multmip1_vcost"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="plan_multmip1_vcost_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_ORIG" indexEnumGroupId="plan_multmip1_ORIG"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="plan_multmip1_vcost_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_DEST" indexEnumGroupId="plan_multmip1_DEST"/>
+    <moqui.math.Tensor tensorId="plan_multmip1_vcost" parentTensorId="PlanMultMip1_vcost" rank="2" shape="[2,2]" dataTypeEnumId="DtFloat64" coordinateSystemId="plan_multmip1_vcost_ix"/>
+    <moqui.math.TensorAxis tensorId="plan_multmip1_vcost" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="plan_multmip1_vcost" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_vcost_0" tensorId="plan_multmip1_vcost" elementTypeEnumId="TctDense" linearIndex="0" realValue="20"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_vcost_1" tensorId="plan_multmip1_vcost" elementTypeEnumId="TctDense" linearIndex="1" realValue="50"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_vcost_2" tensorId="plan_multmip1_vcost" elementTypeEnumId="TctDense" linearIndex="2" realValue="60"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_vcost_3" tensorId="plan_multmip1_vcost" elementTypeEnumId="TctDense" linearIndex="3" realValue="30"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="plan_multmip1_fcost_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of plan_multmip1_fcost"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="plan_multmip1_fcost_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_ORIG" indexEnumGroupId="plan_multmip1_ORIG"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="plan_multmip1_fcost_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_DEST" indexEnumGroupId="plan_multmip1_DEST"/>
+    <moqui.math.Tensor tensorId="plan_multmip1_fcost" parentTensorId="PlanMultMip1_fcost" rank="2" shape="[2,2]" dataTypeEnumId="DtFloat64" coordinateSystemId="plan_multmip1_fcost_ix"/>
+    <moqui.math.TensorAxis tensorId="plan_multmip1_fcost" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="plan_multmip1_fcost" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_fcost_0" tensorId="plan_multmip1_fcost" elementTypeEnumId="TctDense" linearIndex="0" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_fcost_1" tensorId="plan_multmip1_fcost" elementTypeEnumId="TctDense" linearIndex="1" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_fcost_2" tensorId="plan_multmip1_fcost" elementTypeEnumId="TctDense" linearIndex="2" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_fcost_3" tensorId="plan_multmip1_fcost" elementTypeEnumId="TctDense" linearIndex="3" realValue="120"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="plan_multmip1_limit_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of plan_multmip1_limit"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="plan_multmip1_limit_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_ORIG" indexEnumGroupId="plan_multmip1_ORIG"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="plan_multmip1_limit_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="PlanMultMip1_DEST" indexEnumGroupId="plan_multmip1_DEST"/>
+    <moqui.math.Tensor tensorId="plan_multmip1_limit" parentTensorId="PlanMultMip1_limit" rank="2" shape="[2,2]" dataTypeEnumId="DtFloat64" coordinateSystemId="plan_multmip1_limit_ix"/>
+    <moqui.math.TensorAxis tensorId="plan_multmip1_limit" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="plan_multmip1_limit" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_limit_0" tensorId="plan_multmip1_limit" elementTypeEnumId="TctDense" linearIndex="0" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_limit_1" tensorId="plan_multmip1_limit" elementTypeEnumId="TctDense" linearIndex="1" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_limit_2" tensorId="plan_multmip1_limit" elementTypeEnumId="TctDense" linearIndex="2" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="plan_multmip1_limit_3" tensorId="plan_multmip1_limit" elementTypeEnumId="TctDense" linearIndex="3" realValue="4"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="PlanMultMip1_DefData_1" mathModelDefId="PlanMultMip1" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PlanMultMip1_supply"/>
+    <moqui.math.MathModelData mathModelDataId="PlanMultMip1_DefData_2" mathModelDefId="PlanMultMip1" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PlanMultMip1_demand"/>
+    <moqui.math.MathModelData mathModelDataId="PlanMultMip1_DefData_3" mathModelDefId="PlanMultMip1" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PlanMultMip1_vcost"/>
+    <moqui.math.MathModelData mathModelDataId="PlanMultMip1_DefData_4" mathModelDefId="PlanMultMip1" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PlanMultMip1_fcost"/>
+    <moqui.math.MathModelData mathModelDataId="PlanMultMip1_DefData_5" mathModelDefId="PlanMultMip1" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PlanMultMip1_limit"/>
+    <moqui.math.MathModelData mathModelDataId="PlanMultMip1_DefData_6" mathModelDefId="PlanMultMip1" sequenceNum="6" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="PlanMultMip1_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="PlanMultMip1_DefData_7" mathModelDefId="PlanMultMip1" sequenceNum="7" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="PlanMultMip1_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="PlanMultMip1_DefData_8" mathModelDefId="PlanMultMip1" sequenceNum="8" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpVariableDomain" vectorId="PlanMultMip1_VariableDomain"/>
+    <moqui.math.MathModelData mathModelDataId="PlanMultMip1_DefData_9" mathModelDefId="PlanMultMip1" sequenceNum="9" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="PlanMultMip1_objective"/>
+    <moqui.math.MathModelData mathModelDataId="PlanMultMip1_DefData_10" mathModelDefId="PlanMultMip1" sequenceNum="10" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="PlanMultMip1_Supply"/>
+    <moqui.math.MathModelData mathModelDataId="PlanMultMip1_DefData_11" mathModelDefId="PlanMultMip1" sequenceNum="11" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="PlanMultMip1_Demand"/>
+    <moqui.math.MathModelData mathModelDataId="PlanMultMip1_DefData_12" mathModelDefId="PlanMultMip1" sequenceNum="12" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="PlanMultMip1_Cap"/>
+    <moqui.math.MathModelData mathModelDataId="PlanMultMip1_DefData_13" mathModelDefId="PlanMultMip1" sequenceNum="13" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="PlanMultMip1_ORIG"/>
+    <moqui.math.MathModelData mathModelDataId="PlanMultMip1_DefData_14" mathModelDefId="PlanMultMip1" sequenceNum="14" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="PlanMultMip1_DEST"/>
+    <moqui.math.MathModelData mathModelDataId="plan_multmip1_Data_1" mathModelId="plan_multmip1" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="plan_multmip1_ORIG"/>
+    <moqui.math.MathModelData mathModelDataId="plan_multmip1_Data_2" mathModelId="plan_multmip1" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="plan_multmip1_DEST"/>
+    <moqui.math.MathModelData mathModelDataId="plan_multmip1_Data_3" mathModelId="plan_multmip1" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plan_multmip1_supply"/>
+    <moqui.math.MathModelData mathModelDataId="plan_multmip1_Data_4" mathModelId="plan_multmip1" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plan_multmip1_demand"/>
+    <moqui.math.MathModelData mathModelDataId="plan_multmip1_Data_5" mathModelId="plan_multmip1" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plan_multmip1_vcost"/>
+    <moqui.math.MathModelData mathModelDataId="plan_multmip1_Data_6" mathModelId="plan_multmip1" sequenceNum="6" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plan_multmip1_fcost"/>
+    <moqui.math.MathModelData mathModelDataId="plan_multmip1_Data_7" mathModelId="plan_multmip1" sequenceNum="7" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plan_multmip1_limit"/>
+</entity-facade-xml>

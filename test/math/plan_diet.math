@@ -1,6 +1,6 @@
-% Source: Fourer, Gay, Kernighan — "AMPL: A Modeling Language for Mathematical Programming", 2nd ed., Ch. 2 (diet.mod / diet.dat)
+% Source: Fourer, Gay, Kernighan — "A Modeling Language for Mathematical Programming", 2nd ed., Ch. 2 (diet.mod / diet.dat)
 % Published optimum (LP): Total cost = 88.20 (Buy[BEEF]=0, CHK=0, FISH=0, HAM=0, MCH=46.6667, MTL=0, SPG=0, TUR=0 -> 88.20 USD)
-definition AmplDiet "AMPL Diet Problem" : LinearProgram, Optimisation
+definition PlanDiet "Diet Problem" : LinearProgram, Optimisation
 
   let NUTR = {A, B1, B2, C}
   let FOOD = {BEEF, CHK, FISH, HAM, MCH, MTL, SPG, TUR}
@@ -12,7 +12,7 @@ definition AmplDiet "AMPL Diet Problem" : LinearProgram, Optimisation
     Diet_min:  Σ_{j∈FOOD} amt_{ij} Buy_j ≥ n_min_i   ∀ i ∈ NUTR
     Diet_max:  Σ_{j∈FOOD} amt_{ij} Buy_j ≤ n_max_i   ∀ i ∈ NUTR
 
-model ampl_diet ≔ AmplDiet solved by Simplex
+model plan_diet ≔ PlanDiet solved by Simplex
   where cost = (3.19, 2.59, 2.29, 2.89, 1.89, 1.99, 1.99, 2.49),
         f_min = (0, 0, 0, 0, 0, 0, 0, 0),
         f_max = (100, 100, 100, 100, 100, 100, 100, 100),

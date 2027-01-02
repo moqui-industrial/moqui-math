@@ -2,7 +2,7 @@
 
 ## 1. Overview & Separation Principle (D1)
 
-A `.math` file is **purely declarative** (AMPL `.mod` / `.dat` separation):
+A `.math` file is **purely declarative**. It separates the formulation from the data used for each scenario.
 - `definition` blocks declare abstract symbols, domains, sets, equations, objectives, constraints, and opaque signatures (`MathModelDef`).
 - `model` blocks bind concrete values, initial guesses, external tensor weights, and solving methods (`MathModel`).
 - `graph` and `category` blocks declare finite graphs and category presentations as structured data.

@@ -346,12 +346,12 @@ mod tests {
         let cases: &[(&str, f64, Option<(&str, &[f64])>)] = &[
             ("ortools_lp", 34.0, Some(("x", &[6.0]))),
             ("production_plan", 2200.0, Some(("x", &[40.0, 20.0]))),
-            ("ampl_transport", 196200.0, None),
-            ("ampl_steel", 192000.0, Some(("Make", &[6000.0, 1400.0]))),
+            ("plan_transport", 196200.0, None),
+            ("plan_steel", 192000.0, Some(("Make", &[6000.0, 1400.0]))),
             ("load_limit", 12.0, Some(("x", &[12.0]))),
             ("premium_floor", 3100.0, Some(("x", &[40.0, 50.0]))),
-            ("ampl_diet", 88.2, None),
-            ("ampl_multmip1", 420.0, Some(("Use", &[1.0, 0.0, 0.0, 1.0]))),
+            ("plan_diet", 88.2, None),
+            ("plan_multmip1", 420.0, Some(("Use", &[1.0, 0.0, 0.0, 1.0]))),
         ];
         for (name, objective, unknown) in cases {
             let s = corpus(name);

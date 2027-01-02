@@ -46,7 +46,7 @@ A separate study of 27,655 identifier occurrences found that location and nearby
 
 ### Applied modeling is an iterative activity
 
-The SIAM/COMAP modeling guidance connects assumptions, formulation, computation, interpretation and revision [4]. AMPL and JuMP show how an optimization author can work in indexed families while the implementation constructs a numerical problem [5–6]. UFL does something related for variational forms [7]. Each community preserves different mathematical information.
+The SIAM/COMAP modeling guidance connects assumptions, formulation, computation, interpretation and revision [4]. Indexed modeling languages such as JuMP show how an optimization author can work in indexed families while the implementation constructs a numerical problem [5–6]. UFL does something related for variational forms [7]. Each community preserves different mathematical information.
 
 **Design consequence.** Keep the scientific definition, the selected instance and the run distinguishable. Make it cheap to replace one assumption and compare the results. A generated matrix or tensor can be inspected without forcing every author to write that representation.
 
@@ -138,7 +138,7 @@ model route_transport ≔ RouteTransport solved by InteriorPoint
         supply = (30, 50),  demand = (20, 25, 25)
 ```
 
-The four shipments in the declared order are (20,10,15,25). Their effective costs are (6,8,6,4). The optimum is 390. The two missing pairs are outside the decision domain. P2 supplies 40 of its available 50, which is valid. Forcing total supply to equal total demand would change this example. In the balanced AMPL example that equality is a data condition [5]. Here it would be an erroneous universal rule.
+The four shipments in the declared order are (20,10,15,25). Their effective costs are (6,8,6,4). The optimum is 390. The two missing pairs are outside the decision domain. P2 supplies 40 of its available 50, which is valid. Forcing total supply to equal total demand would change this example. In the balanced transportation example that equality is a data condition [5]. Here it would be an erroneous universal rule.
 
 **Try changing one assumption.** Reduce the P2→C2 cap from 15 to 14. P1 would have to provide 31 units, above its limit of 30. The appropriate result is infeasible. A plausible cost printed with a violated balance is worse than a clear diagnosis.
 
@@ -418,7 +418,7 @@ The sources below are grouped by their role in the design. The examples, numeric
 2. [On the different ways that mathematicians use diagrams in proof construction](https://doi.org/10.1080/14794802.2012.657438). Task-based research with eight mathematicians. Useful evidence for optional diagram views, with no universal preference claim.
 3. [What Is Needed for Intra-document Disambiguation of Math Identifiers?](https://aclanthology.org/2024.lrec-main.1522/). Empirical work on positional and structural evidence in written formulas.
 4. [GAIMME, second edition, SIAM and COMAP](https://www.siam.org/media/wwjd5o2k/gaimme-2nd-ed-final-online-viewing-color.pdf). Applied modeling guidance on assumptions, implementation, assessment and revision.
-5. [AMPL transportation example](https://ampl.com/colab/notebooks/transportation-problem.html) and [A Modeling Language for Mathematical Programming](https://www.jstor.org/stable/2632268). Indexed decisions and constraints, and separation of data from a general formulation.
+5. [Balanced transportation example](../test/math/plan_transport.math) and [A Modeling Language for Mathematical Programming](https://www.jstor.org/stable/2632268). Indexed decisions and constraints, and separation of data from a general formulation.
 6. [JuMP: A Modeling Language for Mathematical Optimization](https://arxiv.org/abs/1508.01982). An alternative design for translating algebraic optimization models into solver operations.
 7. [Alnæs et al., Unified Form Language](https://arxiv.org/abs/1211.4047) and [UFL documentation](https://docs.fenicsproject.org/ufl/). Weak forms and finite-element discretization.
 8. [Grant, Boyd and Ye, Disciplined Convex Programming](https://web.stanford.edu/~boyd/papers/disc_cvx_prog.html). Sufficient rules for recognizing structure in composed optimization expressions.

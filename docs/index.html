@@ -18,7 +18,7 @@
 <section class="hero" id="home">
 <div><p class="eyebrow">Moqui Math &nbsp; / &nbsp; User guide</p>
 <h1>Write the math.<br><em>Keep the model.</em></h1>
-<p class="lead">Describe a calculation in <code>.math</code>, run it with different data and trace each result back to its equations. Start with a matrix product or explore a complete reactor model.</p>
+<p class="lead">Describe a calculation in <code>.math</code>, run it with different data and trace each result back to its equations. Explore BERT, GPT and a heat-flow PDE, or start with the matrix product shown here.</p>
 <div class="actions"><a class="button" href="syntax.html">Learn the syntax →</a><a class="secondary" href="examples.html">Browse examples</a></div></div>
 <figure class="calc" aria-label="Explore a matrix product">
 <div class="file"><span>matrix_product.math</span><span>Linear algebra</span></div>
@@ -31,7 +31,14 @@ C <b>≔</b> A B</code></pre>
 <div><small>C &nbsp; 2 × 2</small><div class="mat c"><button type="button" aria-pressed="true" aria-label="Row 1, column 1, value 58">58</button><button type="button" aria-pressed="false" aria-label="Row 1, column 2, value 64">64</button><button type="button" aria-pressed="false" aria-label="Row 2, column 1, value 139">139</button><button type="button" aria-pressed="false" aria-label="Row 2, column 2, value 154">154</button></div></div></div>
 <figcaption><output aria-live="polite">C[1, 1] = 1×7 + 2×9 + 3×11 = 58</output><span>Choose a cell of C to trace its row and column.</span></figcaption></figure>
 </section>
-<div class="wrap" id="about"><div class="cards"><a href="syntax.html#first"><small>01 / First steps</small><strong>Run a model →</strong><span>Follow the matrix product from a file to a service call.</span></a><a href="syntax.html#notation"><small>02 / Reference</small><strong>Look up a symbol →</strong><span>Find keyboard equivalents, operators and short examples.</span></a><a href="#reactors"><small>03 / Case study</small><strong>Compare two reactors →</strong><span>See why changing two coefficients matters.</span></a></div><section class="chapter" id="language"><h2>One definition, many scenarios</h2>
+<div class="wrap" id="about">
+<div class="cards featured">
+<a href="examples/view/crates/math-engines/tests/fixtures/transformers/expanded/TinyBert.html"><small>01 / Encoder</small><strong>BERT →</strong><span>Follow token, position and segment embeddings through two attention blocks in TinyBert.</span></a>
+<a href="examples/view/test/math/nanogpt.html"><small>02 / Decoder</small><strong>GPT →</strong><span>Trace the causal mask, residual paths and shared output weights in nanoGPT.</span></a>
+<a href="examples/view/test/math/heated_rod.html"><small>03 / Finite elements</small><strong>PDE · Heat flow →</strong><span>Define a mesh and boundary conditions, then evaluate the temperature halfway along a rod.</span></a>
+</div>
+<p class="model-links"><a href="examples/view/crates/math-engines/tests/fixtures/transformers/models/TinyBert.html">Compare the modular BERT definition →</a> &nbsp; <a href="syntax.html#decoder">Read the GPT walkthrough →</a></p>
+<h3>Using this guide</h3><div class="cards"><a href="syntax.html#first"><small>01 / First steps</small><strong>Run a model →</strong><span>Follow the matrix product from a file to a service call.</span></a><a href="syntax.html#notation"><small>02 / Reference</small><strong>Look up a symbol →</strong><span>Find keyboard equivalents, operators and short examples.</span></a><a href="#reactors"><small>03 / Case study</small><strong>Compare two reactors →</strong><span>See why changing two coefficients matters.</span></a></div><section class="chapter" id="language"><h2>One definition, many scenarios</h2>
 <p class="intro">A definition specifies the calculation. A model supplies a scenario. At run time, MR Moqui resolves the inputs and selects an implementation for the requested method.</p>
 <div class="split"><div class="snippet"><div class="caption">.math</div><pre><code>definition MatrixAlgebra &quot;Matrix algebra transformations&quot; : LinearAlgebra, Inference
 
@@ -44,7 +51,21 @@ C <b>≔</b> A B</code></pre>
 model matrix_product ≔ MatrixAlgebra</code></pre></div><div><h3>Where does A come from?</h3>
 <p>The definition fixes the shape of A and the values of B. Supply A when you call the service. In the example above, the first row of A is (1, 2, 3).</p>
 <p>The expression <code>C ≔ A B</code> contracts the inner dimension. The result has two rows and two columns.</p>
-<p><a href="examples/view/test/math/matrix_product.html">Open the source →</a> &nbsp; <a href="syntax.html#first">Try the call →</a></p></div></div></section><section class="chapter" id="architecture"><h2>From a formula to a recorded run</h2>
+<p><a href="examples/view/test/math/matrix_product.html">Open the source →</a> &nbsp; <a href="syntax.html#first">Try the call →</a></p></div></div></section><section class="chapter" id="architecture"><h2>Architecture</h2>
+<p class="intro"><strong>The .math language is optional.</strong> You can start with a formula, load a model as seed XML or use records already held by MR Moqui. The runtime works with the same model representation.</p>
+<h3>Run a stored model without a source file</h3>
+<p>Suppose the matrix example was installed as records. The service reads the definition, its operations and the bound data by ID. Here the caller supplies the remaining input A.</p><div class="snippet"><div class="caption">JavaScript · stored model</div><pre><code>const run = ec.service.sync()
+    .name(&quot;moqui.math.MathServices.run#MathModel&quot;)
+    .parameters({ mathModelId: &quot;matrix_product&quot;,
+        inputs: { A: [[1, 2, 3], [4, 5, 6]] }, outputs: [&quot;C&quot;] })
+    .call()</code></pre></div>
+{{execution}}
+<h3>Call a file from MR Moqui XML Actions</h3>
+<p>For a temporary calculation, place the file in a <code>&lt;script&gt;</code> action. A comes from the current context, B is fixed in the file and C is written back. The next action receives the same four numbers as the stored model.</p><div class="snippet"><div class="caption">XML Actions · temporary run</div><pre><code>&lt;set field=&quot;A&quot; from=&quot;[[1, 2, 3], [4, 5, 6]]&quot;/&gt;
+&lt;script location=&quot;component://moqui-math/test/math/matrix_product.math&quot;/&gt;
+&lt;set field=&quot;product&quot; from=&quot;C&quot;/&gt;</code></pre></div>
+<p><a href="syntax.html#script">Script inputs, outputs and errors →</a></p>
+<h3>How the compiler fits in</h3>
 <p class="intro">The compiler translates a formulation into a typed representation. You can run a file directly or keep its records in the database for reuse.</p>
 <ol class="pipeline">
 <li><small>01 / Author</small><strong>.math source</strong>Declare sets, shapes, equations and inputs.</li>
@@ -55,6 +76,13 @@ model matrix_product ≔ MatrixAlgebra</code></pre></div><div><h3>Where does A c
 <div class="split"><div><h3>Choose a method</h3><p>Direct numerical work can use Faer. Candle handles tensor operations. Optimization and differential equations need their own solvers. LibTorch runs in a separate worker. Check support for the operations and hardware you need.</p><a href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/docs/Providers.md">Provider guide ↗</a> · <a href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/docs/Worker.md">Worker ↗</a></div>
 <div><h3>Choose what to keep</h3><p>Use <code>check#Math</code> for diagnostics and <code>load#Math</code> with <code>persist=true</code> to store the translation. A later <code>run#MathModel</code> can use the model ID alone when the data is complete.</p><a href="syntax.html#services">Service examples →</a></div></div></section><section class="chapter" id="data-model"><h2>Mathematical model lifecycle management</h2>
 <p class="intro">An identified matrix may take months of experiments to obtain. Keep the definition, measured values and evidence so another engineer can tell which calibration was used on which machine.</p>
+{{records}}
+<h3>Explore the record relationships</h3>
+<p>Open a diagram for a closer look. Each drawing uses the same Mermaid source as the <a href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/docs/Architecture.md">architecture guide</a>.</p>
+{{geometry}}
+{{expressions}}
+{{orchestration}}
+{{compliance}}
 <div class="map" aria-label="Record relationships">
 <div><strong>MathModelDef</strong><span>Shared formulation</span><small>Source · MathModelDefContent<br>Parts · MathModelDefComposition</small></div>
 <div><strong>MathModel</strong><span>One scenario</span><small>Bindings · MathModelData<br>Values · Parameter, Vector, Matrix, Tensor</small></div>
@@ -77,6 +105,7 @@ model matrix_product ≔ MatrixAlgebra</code></pre></div><div><h3>Where does A c
 <div>100 ft³ <b>−1.717250 h⁻¹</b></div><div class="bar"><span></span></div>
 <div>5,000 US gal <b>+0.353342 h⁻¹</b></div><div class="bar positive"><span></span></div><small>← Decay &nbsp; · &nbsp; 0 &nbsp; · &nbsp; Growth →</small></div>
 <p>The poles are the eigenvalues of A. A positive real part signals growth near this operating point. The conclusion is local to the linearized model.</p></div></div>
+{{reactor}}
 <p><a href="examples/view/test/math/cstr_m83.html">cstr_m83.math →</a> &nbsp; <a href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/docs/Architecture.md">Read the full derivation and record queries ↗</a></p></section><section class="chapter" id="comparison"><h2>SQL, Python and .math</h2>
 <p class="intro">Suppose you need sales totals by product. The same question looks different at the level of rows, arrays and a reusable model.</p>
 <div class="trio"><div class="snippet"><div class="caption">SQL · rows</div><pre><code>SELECT product, SUM(units)
@@ -93,8 +122,10 @@ q_p ≔ Σ_{e∈E} X_{ep}</code></pre></div></div>
 <ol class="pipeline"><li><small>Source</small><strong>Period close</strong>Check posting status, scope and cutoff.</li><li><small>Application</small><strong>ServiceJob</strong>Run the approved extraction and reconcile totals.</li><li><small>Publication</small><strong>Shared axes</strong>Publish a consistent revision with units and validity.</li><li><small>Analysis</small><strong>Formulas</strong>Roll up sales, compare stock and forecast demand.</li></ol>
 <p>At 02:15 the job may wake up while last month is still open. In that case the last verified revision stays active. The application owns this policy. The plan makes no changes to DataFeed or DataDocument.</p>
 <div class="table-wrap"><table><tr><th>Kimball pattern</th><th>Mathematical form</th><th>Example</th></tr><tr><td>Transaction fact</td><td>Event set and measures</td><td>Two invoice lines in one cell stay separately traceable.</td></tr><tr><td>Periodic snapshot</td><td>Product × site × day</td><td>Sum stock across sites at a given date.</td></tr><tr><td>Accumulating snapshot</td><td>Order × milestone and a validity mask</td><td>Compute lead time only after both events occur.</td></tr><tr><td>Factless fact</td><td>Boolean relation</td><td>Test whether a worker has the required skills.</td></tr></table></div>
+{{close}}
 <h3>How a join becomes a calculation</h3>
 <p>Given a customer-to-product relation H and a product-to-category relation Y, <code>C ≔ H · Y</code> over Boolean arrays identifies which customers bought anything in a category. Multiple paths yield one true value. For totals, preserve event multiplicity and use a numeric reduction instead.</p>
+{{multiplicity}}
 <h3>From a relational query to a rollup</h3>
 <div class="table-wrap"><table>
 <tr><th>Operation</th><th>Planned expression over published data</th></tr>
@@ -103,9 +134,13 @@ q_p ≔ Σ_{e∈E} X_{ep}</code></pre></div></div>
 <tr><td>Join</td><td>Match shared keys by domain and version. Keep both event keys when a match has several witnesses.</td></tr>
 <tr><td>Group and reduce</td><td>Map events to cells, then sum additive measures. Recompute ratios from their totals.</td></tr>
 </table></div>
+<p>The proposed replacement for hand-written reporting SQL starts at the published dataset. The ERP team still owns extraction and reconciliation. The analyst chooses named dimensions and a measure. Both paths below must agree at the same grain.</p>
+{{query}}
 <p>Suppose two January lines for product A are worth €100 and €150. B sells for €320. February has one €60 sale of A. With revenue R indexed by customer, product and month, summing over customers gives <code>S_{pt} ≔ Σ_{c∈C} R_{cpt}</code>.</p>
 <div class="table-wrap"><table><tr><th>Net sales</th><th>January</th><th>February</th></tr><tr><td>A</td><td>€250</td><td>€60</td></tr><tr><td>B</td><td>€320</td><td>€0</td></tr><tr><td>Total</td><td>€570</td><td>€60</td></tr></table></div>
 <p>February’s zero is valid only after the extract is confirmed complete. A missing delivery leaves the value unknown. Both January lines for A remain available for drill-through.</p>
+{{across}}
+{{backend}}
 <h3>Delivery sequence</h3>
 <p>First establish shared dimensions, validity and independent SQL checks. Then catalog the patterns for sales, stock and order milestones. Finally compare execution over component rows with CPU and GPU array operations. A provider can delegate a reduction only when it preserves access, precision and missing-value rules.</p>
 <p><strong>Available today</strong> · Finite sets, named axes, Boolean products, reductions and stored models. <strong>Planned</strong> · Reusable dimensional patterns, explicit sparse policies, relational delegation and parity tests across storage formats. A SQL planner for arbitrary ERP tables is outside the scope.</p>

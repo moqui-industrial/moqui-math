@@ -522,7 +522,7 @@ thread. Status `Solved` (optimal),
 values, not an error; `Feasible` when a limit stopped the search with an integer solution, which is given with the
 gap in the messages. The outputs are the unknowns, `objective`, and the computed symbols asked for. Tests (in the
 container): the 8 corpus models written `solved by Simplex` or `BranchAndBound` against their published or
-hand-computed optima (`ampl_multmip1` 420 with its open lanes), Winston's MILP whose integer optimum (40 at (5, 0))
+hand-computed optima (`plan_multmip1` 420 with its open lanes), Winston's MILP whose integer optimum (40 at (5, 0))
 differs from its relaxation's (41.25), the QP `energy_dispatch` (−24 at (4, 2)), infeasible and unbounded models, a
 product of unknowns in a constraint (`E013`); through the
 protocol (`worker/tests/highs_protocol.rs`); `test/MathHighs.spec.js` runs the corpus models written `solved by
@@ -545,7 +545,7 @@ constraint `f(x) ≤ t` (`≥`). Each constraint element is `lo ≤ g(x) ≤ hi`
 for is `E013`. Settings `ScipGapLimit`, `ScipFeasTol` and `ScipTimeLimit` (seconds) from the seed. Status `Solved`
 (optimal), `Infeasible`, `Unbounded`, `InfeasibleOrUnbounded`, each of the last three without values; `Feasible` when
 a limit stopped the search with a solution, given with the gap in the messages. Tests (in the container): the corpus
-MILP `ampl_multmip1` and Winston's MILP with HiGHS's optima, `max x y` on integers (16 at (8, 2), a non-convex
+MILP `plan_multmip1` and Winston's MILP with HiGHS's optima, `max x y` on integers (16 at (8, 2), a non-convex
 objective), `min x² + y²` with `x + y ≥ 3` on integers (5, where the relaxation gives 4.5), `max x` with `e^x ≤ 5`
 (ln 5) and `min e^x − 2x` (ln 2) against their closed forms, infeasible and unbounded models; through the protocol
 (`worker/tests/scip_protocol.rs`); `test/MathScip.spec.js` through `run#MathModel`.

@@ -431,21 +431,37 @@ A row is done when real work goes through it, with its test against the Python l
 
 ## 4. What actually executes
 
+**The .math language is optional.** The executable description consists of typed records. An application can load reviewed seed XML with a definition, its transformations and operands, a bound model and its data. It can then call `run#MathModel` by ID without ever opening a source file. The same validation, permissions and provider requirements apply. The diagram shows the MR Moqui service paths.
+
+A scientist can also use the compiler to create those records, or evaluate a file once. Editing source in Git does not silently rewrite a stored revision.
+
 ```mermaid
 flowchart TD
-    A[".math source"] --> B["Translation and validation"]
-    B --> C["Entity records in memory"]
-    D["Seed XML"] --> C
-    C --> E["Transient execution"]
-    C --> F["Entity Engine"]
-    F --> G["Read stored model"]
-    G --> H["MathModel service"]
-    E --> H
+    A["Optional .math source"] --> B["Translate and validate"]
+    B --> C["Model records in memory"]
+    D["Seed XML"] --> F["Entity Engine"]
+    U["Approved record authoring"] --> F
+    C -->|persist| F
+    F -->|mathModelId| G["Read definition, bindings and operands"]
+    C -->|temporary| H["run#MathModel"]
+    G --> H
     H --> I["Configured provider"]
-    I --> J["Returned values"]
-    I --> K["Run and output records when persisted"]
+    I --> J["Return results"]
+    I -->|recorded run| K["MathModelRun and result links"]
     K --> F
 ```
+
+### Calling a file from XML Actions
+
+With the component installed, supply A in the action context and read C from that same context. The file fixes B. The script runs without persistence.
+
+```xml
+<set field="A" from="[[1, 2, 3], [4, 5, 6]]"/>
+<script location="component://moqui-math/test/math/matrix_product.math"/>
+<set field="product" from="C"/>
+```
+
+The result is `[[58,64],[139,154]]`. An error stops the actions. For solver status use `ec.resource.script(location)` in JavaScript. For an auditable run, use the stored model service. See the [script contract](Usage.md) and [script tests](../test/MathScript.spec.js).
 
 The shared representation is a collection of entity records. `MathIr` can be built from records or seed XML and can emit seed XML. The in-memory path can avoid writing and reparsing a physical XML document. A useful portability test is to export a model, import it into an isolated environment with matching base seeds and compare the resulting records and numerical answers.
 
@@ -769,6 +785,10 @@ Use a direct call when a developer needs one computation and its inputs and outp
 A release candidate should pass a practical exercise. Give a second engineer the stored model, its declared dependencies and a clean environment with matching base seeds. Ask them to reconstruct a previous result, identify which values were measured, replace one input, explain the change and recover the original evidence. Record any missing dependency before extending the schema.
 
 **Extension rule.** Add a field or entity when a supported operation requires a distinction that the existing records cannot express and preserve unambiguously. Supply a counterexample, an execution test and an export/reload test with the change.
+
+## 12. Dimensional analytics and relational algebra in future releases
+
+A developer prepares closed, reconciled business events. An analyst can then express selection, joins and reductions on approved mathematical domains. For example, existential composition answers whether a customer bought any product in a category. Revenue requires retaining each line and its amount before aggregation. See the [worked example and diagrams](../plans/DimensionalAnalytics.md#5-relational-algebra-and-olap) and the [site walkthrough](https://moqui-industrial.github.io/moqui-math/#analytics).
 
 ## Where to look
 

@@ -89,10 +89,10 @@ fn a_model_with_other_ids_has_the_same_symbols_and_results() {
     let mut ran = BTreeSet::new();
     let mut differ = Vec::new();
     for name in [
-        "ampl_diet",
-        "ampl_multmip1",
-        "ampl_steel",
-        "ampl_transport",
+        "plan_diet",
+        "plan_multmip1",
+        "plan_steel",
+        "plan_transport",
         "damped_oscillator",
         "derivatives",
         "energy_dispatch",

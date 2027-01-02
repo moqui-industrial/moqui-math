@@ -24,7 +24,14 @@
 
 model matrix_product ≔ MatrixAlgebra</code></pre></div>
 <p>Read <code>A ∈ ℝ^{2×3}</code> as “A is a real matrix with two rows and three columns.” The percent sign starts a comment. Indent the body of the definition. A new top-level line starts the model.</p>
-<h3>Run it in MR Moqui</h3><p>In a running MR Moqui installation with moqui-math and its example files, use this JavaScript in a service with the execution context <code>ec</code> and permission to run models.</p><div class="snippet"><div class="caption">JavaScript · MR Moqui</div><pre><code>const r = ec.service.sync()
+<h3 id="script">Use a .math file in a &lt;script&gt; action</h3>
+<p>In MR Moqui XML Actions, put the input A in the execution context. Point the script at the example file and read C in the following action.</p><div class="snippet"><div class="caption">XML Actions</div><pre><code>&lt;set field=&quot;A&quot; from=&quot;[[1, 2, 3], [4, 5, 6]]&quot;/&gt;
+&lt;script location=&quot;component://moqui-math/test/math/matrix_product.math&quot;/&gt;
+&lt;set field=&quot;product&quot; from=&quot;C&quot;/&gt;</code></pre></div>
+<p>The context now contains <code>product = [[58, 64], [139, 154]]</code>. Only symbols lacking a value in the file take inputs from the context. A context variable named B cannot override the matrix in the file.</p>
+<p>The script writes the default output symbols directly into the context and leaves no stored run. An infeasible solve clears its outputs to null. A script error stops the actions. The caller needs the same run permission as the service.</p>
+<p>In JavaScript, <code>ec.resource.script(location)</code> returns the service result, including solver status. A service of <code>type="script"</code> can also use a <code>.math</code> location, with parameters named after the symbols. <a href="https://github.com/moqui-industrial/moqui-math/blob/mr-moqui/docs/Usage.md">Integration guide ↗</a></p>
+<h3>Call the service from JavaScript</h3><p>In a running MR Moqui installation with moqui-math and its example files, use this JavaScript in a service with the execution context <code>ec</code> and permission to run models.</p><div class="snippet"><div class="caption">JavaScript · MR Moqui</div><pre><code>const r = ec.service.sync()
     .name(&quot;moqui.math.MathServices.run#MathModel&quot;)
     .parameters({
         location: &quot;component://moqui-math/test/math/matrix_product.math&quot;,
@@ -62,9 +69,9 @@ R ≔ H · Y</code></pre></div><p>Each output entry asks whether some product li
   Q₁ = 2 (100 − T)
   Q₂ = 40 − T
   Q₁ + Q₂ = 0</code></pre></div><p>The balance gives T = 80, Q₁ = 40 and Q₂ = −40. A feasible point need not be unique. Check the solver status before using any returned values.</p>
-<h3>Minimize transport cost</h3><p>Here the unknown is an entire shipping matrix. Each constraint family expands over a finite set. Total supply and total demand both equal 6,900.</p><div class="snippet"><div class="caption">.math</div><pre><code>% Source: Fourer, Gay, Kernighan — &quot;AMPL: A Modeling Language for Mathematical Programming&quot;, 2nd ed., Ch. 3 (transp.mod / transp.dat)
+<h3>Minimize transport cost</h3><p>Here the unknown is an entire shipping matrix. Each constraint family expands over a finite set. Total supply and total demand both equal 6,900.</p><div class="snippet"><div class="caption">.math</div><pre><code>% Source: Fourer, Gay, Kernighan — &quot;A Modeling Language for Mathematical Programming&quot;, 2nd ed., Ch. 3 (transp.mod / transp.dat)
 % Published optimum (transp.dat, 3 origins, 7 destinations): total cost = 196200; checked with an independent LP solver.
-definition AmplTransport &quot;AMPL Transportation Problem&quot; : LinearProgram, Optimisation
+definition PlanTransport &quot;Transportation Problem&quot; : LinearProgram, Optimisation
 
   let ORIG = {GARY, CLEV, PITT}
   let DEST = {FRA, DET, LAN, WIN, STL, FRE, LAF}
@@ -75,12 +82,12 @@ definition AmplTransport &quot;AMPL Transportation Problem&quot; : LinearProgram
     Supply:  Σ_{j∈DEST} x_{ij} = supply_i   ∀ i ∈ ORIG
     Demand:  Σ_{i∈ORIG} x_{ij} = demand_j   ∀ j ∈ DEST
 
-model ampl_transport ≔ AmplTransport solved by Simplex
+model plan_transport ≔ PlanTransport solved by Simplex
   where supply = (1400, 2600, 2900),
         demand = (900, 1200, 600, 400, 1700, 1100, 1000),
         cost = [ 39 14 11 14 16 82 8
                  27  9 12  9 26 95 17
-                 24 14 17 13 28 99 20 ]</code></pre></div><p>The minimum cost is 196,200.</p><a href="examples/view/test/math/ampl_transport.html">ampl_transport.math →</a></section><section class="chapter" id="stats"><h2>Statistics and PCA</h2><p>Subtract the column means while retaining the axis for broadcasting. Five observations give a sample covariance divisor of four. The largest eigenvalue comes last.</p><div class="snippet"><div class="caption">.math</div><pre><code>% Rows are observations. Eigenvalues ascend, so the last score column is PC1.
+                 24 14 17 13 28 99 20 ]</code></pre></div><p>The minimum cost is 196,200.</p><a href="examples/view/test/math/plan_transport.html">plan_transport.math →</a></section><section class="chapter" id="stats"><h2>Statistics and PCA</h2><p>Subtract the column means while retaining the axis for broadcasting. Five observations give a sample covariance divisor of four. The largest eigenvalue comes last.</p><div class="snippet"><div class="caption">.math</div><pre><code>% Rows are observations. Eigenvalues ascend, so the last score column is PC1.
 definition SamplePca : LinearAlgebra, Analysis
   let X ∈ ℝ^{5×2}
   μ ≔ mean(X; dim = 1, keepdim = 1)

@@ -144,3 +144,23 @@ footer{padding:30px 0;margin-top:88px;border-top:1px solid var(--line);font-size
   .snippet pre{font-size:.86rem;padding:14px}
   th,td{padding:9px}
 }
+
+/* Architecture and analytics figures share their source with the Markdown guides. */
+.featured a{background:#e8f3ee;border-color:#c8dfd3}
+.model-links{font-size:.91rem;margin:16px 0 34px}
+.diagram,.topic{margin:22px 0;background:white;border:1px solid var(--line);border-radius:11px;padding:20px;min-width:0}
+.drawing{display:block;cursor:zoom-in}
+.drawing img{display:block;width:100%;height:auto;max-height:740px;object-fit:contain}
+.diagram figcaption{margin-top:16px;border-color:var(--line);text-align:center;font-size:.95rem}
+.diagram details{font-size:.85rem;margin-top:12px}
+.diagram pre{background:var(--paper);margin-top:12px}
+summary{cursor:pointer;font-weight:600;color:var(--green)}
+.topic{margin:10px 0;padding:16px 20px}
+.topic .diagram{border:0;padding:0;margin-bottom:0}
+.topic figcaption{display:none}
+@media(max-width:780px){
+  .diagram,.topic{padding:12px}
+  .drawing{overflow-x:auto}
+  .drawing img{min-width:540px}
+  .drawing::before{content:"Scroll across or tap to enlarge";font-size:.76rem}
+}

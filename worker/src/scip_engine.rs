@@ -512,7 +512,7 @@ mod tests {
 
     #[test]
     fn the_milps_reach_highs_optima() {
-        let src = std::fs::read_to_string(component().join("test/math/ampl_multmip1.math")).unwrap();
+        let src = std::fs::read_to_string(component().join("test/math/plan_multmip1.math")).unwrap();
         let s = solve(&src).unwrap();
         assert_eq!(s.status, "Solved");
         close(&value(&s, "objective"), &[420.0], 1e-9);

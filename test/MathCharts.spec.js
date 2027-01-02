@@ -38,9 +38,9 @@ feature("chart-visualization: the damped oscillator is the chart of the independ
 feature("a recorded run stores the points of its charts, beside the other outputs", {
     when() {
         login("john.doe")
-        const text = ec.resource.getLocationText("component://moqui-math/test/math/ampl_diet.math", false)
-            .replace("solved by Simplex", "solved by InteriorPoint").replaceAll("AmplDiet", "ChartDiet")
-            .replace("model ampl_diet", "model chart_diet")
+        const text = ec.resource.getLocationText("component://moqui-math/test/math/plan_diet.math", false)
+            .replace("solved by Simplex", "solved by InteriorPoint").replaceAll("PlanDiet", "ChartDiet")
+            .replace("model plan_diet", "model chart_diet")
         const r = run({ text, persist: true, replace: true,
             outputs: ["Buy", "chart:Buy"] })
         const data = ec.entity.find("moqui.math.MathModelData").condition("generatedByRunId", r.mathModelRunId).list()

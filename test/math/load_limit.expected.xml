@@ -4,7 +4,7 @@
      canonical form.
 
      max_load is an identifier (Language.md 2.1): max_ is the operator only before {. It is a scalar as avail in
-     ampl_steel.expected.xml; the unknown x is a scalar as in ortools_lp.expected.xml.
+     plan_steel.expected.xml; the unknown x is a scalar as in ortools_lp.expected.xml.
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="LoadLimit" modelName="Load under its maximum" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>

@@ -188,6 +188,41 @@ flowchart TD
 
 ## 5. Relational algebra and OLAP
 
+### Replacing a reporting query at the analyst boundary
+
+An application keeps the approved extraction and control query. The analyst starts with a published event domain. This diagram follows one query through two implementations. Compare keys, validity and totals at the same grain.
+
+```mermaid
+flowchart TD
+    A["Closed invoice lines"] --> B["SQL control query"]
+    A --> C["Published event measures"]
+    B --> D["WHERE and JOIN"]
+    C --> E["Filter mask and key alignment"]
+    D --> F["GROUP BY product and month"]
+    E --> G["Reduce the event axis"]
+    F --> H["Compare product-month cells"]
+    G --> H
+    H -->|equal| I["Release report"]
+    H -->|different| J["Inspect keys, units and missing data"]
+```
+
+### Membership and multiplicity
+
+```mermaid
+flowchart TD
+    A["Two sales of product A"] --> B["Event 1 · EUR 100"]
+    A --> C["Event 2 · EUR 150"]
+    B --> D["Customer bought A"]
+    C --> D
+    B --> E["Revenue for A"]
+    C --> E
+    D --> F["Boolean OR · true"]
+    E --> G["Numeric sum · EUR 250"]
+```
+
+A Boolean join can drop repeated witnesses. A monetary total must count both sales exactly once. Preserve the event key until reduction.
+
+
 Treat a finite relation as a set of tuples or a characteristic array. A SQL bag needs multiplicities or an event axis. A Boolean product states existence. It discards the number of matching paths. A numeric contraction can preserve counts or weighted amounts. Translate only after the distinction is explicit.
 
 | Query or BI operation | Proposed lowering | Check before delegating |

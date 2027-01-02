@@ -1,6 +1,6 @@
-% Source: Fourer, Gay, Kernighan — "AMPL: A Modeling Language for Mathematical Programming", 2nd ed., Ch. 3 (transp.mod / transp.dat)
+% Source: Fourer, Gay, Kernighan — "A Modeling Language for Mathematical Programming", 2nd ed., Ch. 3 (transp.mod / transp.dat)
 % Published optimum (transp.dat, 3 origins, 7 destinations): total cost = 196200; checked with an independent LP solver.
-definition AmplTransport "AMPL Transportation Problem" : LinearProgram, Optimisation
+definition PlanTransport "Transportation Problem" : LinearProgram, Optimisation
 
   let ORIG = {GARY, CLEV, PITT}
   let DEST = {FRA, DET, LAN, WIN, STL, FRE, LAF}
@@ -11,7 +11,7 @@ definition AmplTransport "AMPL Transportation Problem" : LinearProgram, Optimisa
     Supply:  Σ_{j∈DEST} x_{ij} = supply_i   ∀ i ∈ ORIG
     Demand:  Σ_{i∈ORIG} x_{ij} = demand_j   ∀ j ∈ DEST
 
-model ampl_transport ≔ AmplTransport solved by Simplex
+model plan_transport ≔ PlanTransport solved by Simplex
   where supply = (1400, 2600, 2900),
         demand = (900, 1200, 600, 400, 1700, 1100, 1000),
         cost = [ 39 14 11 14 16 82 8

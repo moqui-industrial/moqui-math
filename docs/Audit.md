@@ -244,7 +244,7 @@ Why the existing links cannot take it over:
 - the row has one `tensorId`, so an axis over a tuple set (another `Tensor`) cannot be said on the row of the tensor;
 - `sequenceNum` orders the links of an owner; it cannot also be an axis ordinal, and a positional axis between two
   set axes (`W[I,3,J]`) would leave no trace;
-- the decision variables of an optimization (`x` of `ampl_transport` and 9 more in the goldens) have no link of their
+- the decision variables of an optimization (`x` of `plan_transport` and 9 more in the goldens) have no link of their
   own at all: they are reached through operands.
 
 ### Proposal for review (not applied)

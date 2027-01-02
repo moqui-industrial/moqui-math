@@ -5,6 +5,9 @@ on:
     branches: [mr-moqui]
     paths:
       - "docs/index.html"
+      - "docs/Architecture.md"
+      - "docs/Usage.md"
+      - "plans/DimensionalAnalytics.md"
       - "docs/examples.html"
       - "docs/site.css"
       - "docs/syntax.html"
@@ -38,8 +41,11 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Build site and example catalog
-        run: python3 scripts/build_site.py --output build/site
+      - name: Build site, diagrams and example catalog
+        run: |
+          python3 -m pip install --only-binary=:all: playwright==1.51.0
+          curl --fail --silent --show-error --retry 3 https://cdn.jsdelivr.net/npm/mermaid@11.12.2/dist/mermaid.min.js -o "$RUNNER_TEMP/mermaid.min.js"
+          python3 scripts/build_site.py --output build/site --mermaid-js "$RUNNER_TEMP/mermaid.min.js"
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:

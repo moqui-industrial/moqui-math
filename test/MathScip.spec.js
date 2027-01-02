@@ -1,6 +1,6 @@
 /*
  * Phase 3, section 5: MmsmScip. With a worker at moqui-math@worker-path that offers MmsmScip (the launcher
- * podman/moqui-math-worker, docs/Worker.md), the corpus MILP ampl_multmip1 written `solved by CuttingPlane` gives
+ * podman/moqui-math-worker, docs/Worker.md), the corpus MILP plan_multmip1 written `solved by CuttingPlane` gives
  * HiGHS's optimum, a MINLP with a non-convex objective and one with e^x reach their optima computed by hand, through
  * run#MathModel; an infeasible model is a status without values. Without such a worker each feature skips, never
  * passes.
@@ -33,7 +33,7 @@ feature("the corpus MILP solved by CuttingPlane gives HiGHS's optimum on SCIP", 
     when() {
         login("john.doe")
         requireScip()
-        const text = ec.resource.getLocationText("component://moqui-math/test/math/ampl_multmip1.math", false)
+        const text = ec.resource.getLocationText("component://moqui-math/test/math/plan_multmip1.math", false)
         return call("moqui.math.MathServices.run#MathModel", { text: text.replace("solved by BranchAndBound", "solved by CuttingPlane") })
     },
     then(r) {
